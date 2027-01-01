@@ -12,7 +12,46 @@
 
     <!-- TOP HUD BAR -->
     <div class="hud-top hidden" id="hudTop">
-      <div class="hud-left">
+      <div class="hud-spacer"></div>
+
+      <div class="hud-center">
+        <div class="day-badge" id="dayBadge">DAN 1</div>
+        <div class="phase-sub" id="phaseSub">Vrijeme do noći: 3:00</div>
+        <div class="location-pill" id="locationPill">SEKTOR [0, 0]</div>
+      </div>
+
+      <div class="hud-right">
+        <button class="pixel-btn-mini" id="btnPause" title="Pauza (P)">II</button>
+        <div class="minimap-wrap hidden" id="minimapWrap" title="Klikni ili pritisni [M] za veliku mapu">
+          <div class="minimap-label">TAKTIČKI RADAR [M]</div>
+          <canvas id="minimapCanvas" width="160" height="120"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- WAYPOINT DIRECTION COMPASS HUD -->
+    <div class="waypoint-hud hidden" id="waypointHud">
+      <span class="wp-arrow" id="wpArrow">↑</span>
+      <span class="wp-text" id="wpText">CILJ: NAPRIJED • 0m</span>
+    </div>
+
+    <!-- INTERACT PROMPT -->
+    <div class="interact-prompt hidden" id="interactPrompt">[E] Otvori vrata</div>
+
+    <!-- BUILD MODE BANNER -->
+    <div class="build-banner hidden" id="buildBanner">GRADNJA: DRVENI ZID • [LIJEVI KLIK] Postavi • [DESNI KLIK / ESC] Odustani</div>
+
+    <!-- WAVE / ANNOUNCEMENT BANNER -->
+    <div class="wave-banner hidden" id="waveBanner">NOĆ 1 — VAL ZARAŽENIH DOLAZI</div>
+
+    <!-- BOTTOM HUD: BOXLESS WEAPON HOTBAR (LEFT) + BOXLESS VITALS (CENTER) -->
+    <div class="hud-bottom hidden" id="hudBottom">
+      <div class="weapon-panel">
+        <div class="ammo-float" id="ammoReadout">12 / 18</div>
+        <div class="hotbar" id="weaponHotbar"></div>
+      </div>
+
+      <div class="vitals-center">
         <div class="bar-group">
           <div class="bar-label"><span>ZDRAVLJE</span><span id="hpText">100/100</span></div>
           <div class="pixel-bar"><div class="pixel-fill hp-fill" id="hpFill" style="width:100%"></div></div>
@@ -25,74 +64,252 @@
           <div class="bar-label"><span>IZDRŽLJIVOST</span></div>
           <div class="pixel-bar thin"><div class="pixel-fill stam-fill" id="stamFill" style="width:100%"></div></div>
         </div>
-      </div>
-
-      <div class="hud-center">
-        <div class="day-badge" id="dayBadge">DAN 1</div>
-        <div class="phase-sub" id="phaseSub">Vrijeme do noći: 3:00</div>
-        <div class="location-pill" id="locationPill">SEKTOR [0, 0]</div>
-      </div>
-
-      <div class="hud-right">
-        <div class="stat-pill">KILLS <strong id="killCount">0</strong></div>
-        <div class="stat-pill">DRVO <strong id="woodCount">5</strong></div>
-        <div class="stat-pill">GRANATE <strong id="grenadeCount">2</strong></div>
-        <button class="pixel-btn-mini" id="btnMute" title="Zvuk">SFX</button>
-        <button class="pixel-btn-mini" id="btnPause" title="Pauza (P)">II</button>
-      </div>
-    </div>
-
-    <!-- INTERACT PROMPT -->
-    <div class="interact-prompt hidden" id="interactPrompt">[E] Otvori vrata</div>
-
-    <!-- WAVE / ANNOUNCEMENT BANNER -->
-    <div class="wave-banner hidden" id="waveBanner">NOĆ 1 — VAL ZARAŽENIH DOLAZI</div>
-
-    <!-- BOTTOM HUD: WEAPON HOTBAR + RADAR -->
-    <div class="hud-bottom hidden" id="hudBottom">
-      <div class="weapon-panel">
-        <div class="active-weapon-info">
-          <span class="weapon-name" id="activeWeaponName">PIŠTOLJ 9MM</span>
-          <span class="ammo-readout" id="ammoReadout">12 / 54</span>
-          <span class="reload-hint" id="reloadHint">[R] Punjenje • [G] Granata • [SPACE] Dash</span>
+        <div class="vitals-needs-row">
+          <div class="bar-group">
+            <div class="bar-label"><span>HRANA</span><span id="hungerText">100</span></div>
+            <div class="pixel-bar thin"><div class="pixel-fill hunger-fill" id="hungerFill" style="width:100%"></div></div>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label"><span>VODA</span><span id="thirstText">100</span></div>
+            <div class="pixel-bar thin"><div class="pixel-fill thirst-fill" id="thirstFill" style="width:100%"></div></div>
+          </div>
         </div>
-        <div class="hotbar" id="weaponHotbar"></div>
       </div>
 
-      <div class="minimap-wrap">
-        <div class="minimap-label">TAKTIČKI RADAR</div>
-        <canvas id="minimapCanvas" width="160" height="120"></canvas>
-      </div>
+      <div class="hud-bottom-spacer"></div>
     </div>
 
-    <!-- START / TITLE SCREEN -->
+    <!-- MAIN MENU SCREEN -->
     <div class="overlay" id="startOverlay">
-      <div class="pixel-card title-card">
+      <div class="pixel-card compact-card main-menu-card">
         <div class="pixel-badge">ZOMBIE APOCALYPSE SURVIVAL</div>
         <h1 class="game-title">DEAD BLOCK</h1>
-        <p class="game-subtitle">Beskonačni post-apokaliptični svijet. Pretražuj napuštene kuće, obuci pancirni prsluk i kacigu, barikadiraj vrata i preživi noćne valove zaraženih.</p>
-
         <div class="best-record" id="bestRecordText">REKORD: DAN 1 • 0 ELIMINIRANIH</div>
+
+        <div class="btn-stack menu-stack">
+          <button class="pixel-btn-big" id="btnMenuSingle">SINGLE PLAYER</button>
+          <button class="pixel-btn-sec menu-btn-mp" id="btnMenuMulti">MULTIPLAYER (CO-OP)</button>
+          <button class="pixel-btn-sec" id="btnMenuOptions">OPTIONS</button>
+          <button class="pixel-btn-sec" id="btnMenuSettings">SETTINGS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LARGE SKIN SELECTOR SCREEN (SINGLE PLAYER / MULTIPLAYER) -->
+    <div class="overlay hidden" id="skinOverlay">
+      <div class="pixel-card skin-carousel-card">
+        <div class="pixel-badge">ODABIR LIKA</div>
+        <h2 class="menu-sub-title">ODABERI SKINA</h2>
+
+        <div class="skin-carousel-stage">
+          <button class="skin-arrow-btn" id="btnSkinPrev" type="button" title="Prethodni skin">◀</button>
+          <div class="skin-preview-box">
+            <canvas id="skinPreviewCanvas" width="168" height="224"></canvas>
+          </div>
+          <button class="skin-arrow-btn" id="btnSkinNext" type="button" title="Sljedeći skin">▶</button>
+        </div>
+
+        <div class="skin-carousel-meta">
+          <div class="skin-carousel-name" id="skinCarouselName">VOJNIK</div>
+          <div class="skin-carousel-index" id="skinCarouselIndex">1 / 10</div>
+        </div>
+
+        <div class="btn-row-2">
+          <button class="pixel-btn-sec" id="btnSkinBack" type="button">NATRAG</button>
+          <button class="pixel-btn-big" id="btnStartGame" type="button">ZAPOČNI IGRU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MULTIPLAYER CO-OP LOBBY SCREEN -->
+    <div class="overlay hidden" id="multiplayerOverlay">
+      <div class="pixel-card mp-card">
+        <div class="pixel-badge">ONLINE CO-OP • IGRAJ S PRIJATELJIMA</div>
+        <h2 class="menu-sub-title">MULTIPLAYER</h2>
+
+        <div class="mp-profile-row">
+          <label class="mp-field">
+            <span>TVOJE IME</span>
+            <input type="text" id="mpNameInput" maxlength="14" value="Ivor" placeholder="Unesi ime..." />
+          </label>
+          <button class="pixel-btn-sec mp-skin-btn" id="btnMpPickSkin" type="button">ODABERI SKIN</button>
+        </div>
+
+        <div class="mp-columns">
+          <div class="mp-box">
+            <h3>KREIRAJ SOBU (HOST)</h3>
+            <p class="mp-desc">Otvori sobu i pošalji prijatelju kod sobe da ti se pridruži u istom svijetu.</p>
+            <button class="pixel-btn-big" id="btnMpHost" type="button">KREIRAJ SOBU</button>
+            <div class="mp-room-code hidden" id="mpRoomCodeBox">
+              <span>KOD SOBE:</span>
+              <strong id="mpRoomCodeText">----</strong>
+            </div>
+          </div>
+
+          <div class="mp-box">
+            <h3>PRIDRUŽI SE (JOIN)</h3>
+            <p class="mp-desc">Unesi 4-znamenkasti kod sobe koji ti je poslao prijatelj.</p>
+            <input type="text" class="mp-code-input" id="mpJoinCodeInput" maxlength="6" placeholder="NPR. 4821" />
+            <button class="pixel-btn-big mp-join-btn" id="btnMpJoin" type="button">PRIDRUŽI SE</button>
+          </div>
+        </div>
+
+        <div class="mp-status" id="mpStatusText">Odaberi Kreiraj sobu ili unesi kod prijatelja.</div>
+
+        <button class="pixel-btn-sec" id="btnMpBack" type="button">NATRAG</button>
+      </div>
+    </div>
+
+    <!-- OPTIONS SCREEN (CONTROLS & GUIDE) -->
+    <div class="overlay hidden" id="optionsOverlay">
+      <div class="pixel-card options-card">
+        <div class="pixel-badge">KONTROLE I UPUTE</div>
+        <h2 class="menu-sub-title">OPTIONS</h2>
 
         <div class="controls-grid">
           <div class="ctrl-item"><kbd>W A S D</kbd> Kretanje</div>
-          <div class="ctrl-item"><kbd>MIŠ + KLIK</kbd> Ciljanje i pucanje</div>
-          <div class="ctrl-item"><kbd>E</kbd> Vrata / Sanduci</div>
+          <div class="ctrl-item"><kbd>MIŠ + KLIK</kbd> Ciljanje, pucanje i sječa</div>
+          <div class="ctrl-item"><kbd>E</kbd> Vrata / Sanduci / Voda</div>
           <div class="ctrl-item"><kbd>F</kbd> Barikada na vrata (1 drvo)</div>
-          <div class="ctrl-item"><kbd>1 - 5</kbd> Promjena oružja</div>
+          <div class="ctrl-item"><kbd>1 - 5</kbd> Sjekira i puške</div>
           <div class="ctrl-item"><kbd>R</kbd> Punjenje oružja</div>
           <div class="ctrl-item"><kbd>G</kbd> / <kbd>Desni klik</kbd> Granata</div>
           <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
           <div class="ctrl-item"><kbd>SPACE</kbd> Brzi izbjeg (Dash)</div>
+          <div class="ctrl-item"><kbd>TAB</kbd> Ruksak &amp; Crafting</div>
+          <div class="ctrl-item"><kbd>M</kbd> Velika taktička mapa</div>
+          <div class="ctrl-item"><kbd>P</kbd> / <kbd>ESC</kbd> Pauza</div>
         </div>
 
         <div class="buildings-legend">
-          <span>POLICIJA: Sačmarica, SMG, Prsluk &amp; Kaciga</span>
-          <span>KLINIKA: Medkiti &amp; Pancirka</span>
-          <span>ORUŽARNICA: AK-47, Granate &amp; Oklop</span>
+          <span>POLICIJA &amp; ORUŽARNICA: Dijelovi oružja, Barut, Oklop</span>
+          <span>KLINIKA: Medkiti &amp; Bilje</span>
+          <span>SUPERMARKET: Hrana &amp; Voda</span>
         </div>
 
-        <button class="pixel-btn-big" id="btnStartGame">ZAPOČNI PREŽIVLJAVANJE</button>
+        <button class="pixel-btn-sec" id="btnOptionsBack" type="button">NATRAG</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS SCREEN -->
+    <div class="overlay hidden" id="settingsOverlay">
+      <div class="pixel-card compact-card">
+        <div class="pixel-badge">POSTAVKE IGRE</div>
+        <h2 class="menu-sub-title">SETTINGS</h2>
+
+        <div class="settings-list">
+          <div class="setting-row">
+            <span>Zvuk (SFX)</span>
+            <button class="pixel-btn-mini" id="btnSetSfx" type="button">UKLJUČENO</button>
+          </div>
+          <div class="setting-row">
+            <span>Tresenje kamere (Shake)</span>
+            <button class="pixel-btn-mini" id="btnSetShake" type="button">UKLJUČENO</button>
+          </div>
+          <div class="setting-row">
+            <span>Boja nišana (Crosshair)</span>
+            <button class="pixel-btn-mini" id="btnSetCrosshair" type="button">BIJELA</button>
+          </div>
+          <div class="setting-row">
+            <span>Resetiraj rekord</span>
+            <button class="pixel-btn-mini danger-mini" id="btnResetRecord" type="button">RESETIRAJ</button>
+          </div>
+        </div>
+
+        <button class="pixel-btn-sec" id="btnSettingsBack" type="button">NATRAG</button>
+      </div>
+    </div>
+
+    <!-- INVENTORY & CRAFTING OVERLAY (TAB) — MINECRAFT-STYLE SURVIVAL BACKPACK -->
+    <div class="overlay hidden" id="inventoryOverlay">
+      <div class="pixel-card inventory-card mc-panel">
+        <div class="inv-header">
+          <div>
+            <div class="pixel-badge">PREŽIVLJAVANJE • RUKSAK &amp; CRAFTING</div>
+            <h2 class="inv-title">INVENTORIJ</h2>
+          </div>
+          <div class="inv-header-right">
+            <div class="mc-tabs">
+              <button class="mc-tab-btn active" id="tabBackpack" type="button">RUKSAK</button>
+              <button class="mc-tab-btn" id="tabCrafting" type="button">CRAFTING</button>
+            </div>
+            <button class="pixel-btn-mini" id="btnCloseInventory">ZATVORI [TAB]</button>
+          </div>
+        </div>
+
+        <div id="backpackView">
+          <!-- TOP: MINECRAFT ARMOR SLOTS + LIVE SURVIVOR PAPER-DOLL + STATUS -->
+          <div class="mc-top-section">
+            <div class="mc-armor-col">
+              <div class="mc-slot armor-slot" id="equipHelmetSlot" data-drop-zone="helmet" title="Povuci kacigu ovdje ili na glavu lika">
+                <span class="mc-slot-hint">KACIGA</span>
+                <div class="mc-slot-content" id="equipHelmetContent"></div>
+                <div class="mc-durability hidden" id="equipHelmetDur"><div class="mc-durability-fill" id="equipHelmetDurFill"></div></div>
+              </div>
+              <div class="mc-slot armor-slot" id="equipVestSlot" data-drop-zone="vest" title="Povuci prsluk ovdje ili na tijelo lika">
+                <span class="mc-slot-hint">PRSLUK</span>
+                <div class="mc-slot-content" id="equipVestContent"></div>
+                <div class="mc-durability hidden" id="equipVestDur"><div class="mc-durability-fill" id="equipVestDurFill"></div></div>
+              </div>
+            </div>
+
+            <div class="mc-doll-wrap" id="mcDollWrap">
+              <canvas id="invPlayerCanvas" width="120" height="148"></canvas>
+              <div class="doll-drop-zone doll-head-zone" id="dollHeadZone" data-drop-zone="helmet">
+                <span>STAVI KACIGU</span>
+              </div>
+              <div class="doll-drop-zone doll-body-zone" id="dollBodyZone" data-drop-zone="body">
+                <span>OBUCI / JEDI / PIJ</span>
+              </div>
+            </div>
+
+            <div class="mc-side-info">
+              <div class="inv-stats-bar" id="invStatsBar"></div>
+              <div class="mc-selected-panel" id="invSelectedPanel">
+                <div class="mc-selected-empty">Klikni na kocku ili povuci opremu / hranu / vodu na lika.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inv-msg" id="invMsg">Povuci kacigu na glavu, prsluk/hranu/vodu na lika ili klikni dvaput na kocku.</div>
+
+          <!-- BOTTOM: MINECRAFT SQUARE INVENTORY GRID (8 x 3 = 24 SLOTS) -->
+          <div class="mc-grid-label">RUKSAK (KLIKNI ILI POVUCI PREDMET)</div>
+          <div class="mc-inv-grid" id="inventoryGrid"></div>
+        </div>
+
+        <div id="craftingView" class="hidden">
+          <div class="craft-resources-bar" id="craftResourcesBar"></div>
+          <div class="inv-msg" id="craftMsg">Craftaj puške, opremu i dijelove za gradnju svoje kuće!</div>
+          <div class="craft-grid" id="craftingGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BIG INTERACTIVE MAP OVERLAY (M) -->
+    <div class="overlay hidden" id="bigMapOverlay">
+      <div class="pixel-card bigmap-card">
+        <div class="inv-header">
+          <div>
+            <div class="pixel-badge">NAVIGACIJA • OZNAČI CILJ</div>
+            <h2 class="inv-title">TAKTIČKA MAPA</h2>
+          </div>
+          <div class="inv-header-right">
+            <button class="pixel-btn-mini" id="btnClearWaypoint" type="button">UKLONI OZNAKU</button>
+            <button class="pixel-btn-mini" id="btnCloseBigMap" type="button">ZATVORI [M]</button>
+          </div>
+        </div>
+        <div class="bigmap-hint">Klikni bilo gdje na mapi da označiš kamo želiš ići (desni klik briše oznaku).</div>
+        <div class="bigmap-canvas-wrap">
+          <canvas id="bigMapCanvas" width="520" height="400"></canvas>
+        </div>
+        <div class="bigmap-legend">
+          <span><i class="leg-dot leg-player"></i> Ti</span>
+          <span><i class="leg-dot leg-wp"></i> Tvoj cilj</span>
+          <span><i class="leg-dot leg-city"></i> Cesta / Grad</span>
+          <span><i class="leg-dot leg-forest"></i> Gusta šuma</span>
+          <span><i class="leg-dot leg-bldg"></i> Zgrada</span>
+        </div>
       </div>
     </div>
 
@@ -121,6 +338,7 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/world.js"></script>

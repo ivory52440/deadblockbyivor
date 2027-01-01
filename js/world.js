@@ -25,7 +25,8 @@
     WALL_BRICK: 15,
     WALL_STONE: 16,
     FENCE: 17,
-    TABLE: 18
+    TABLE: 18,
+    WALL_LOG: 19
   };
 
   function isSolidTile(t) {
@@ -34,6 +35,7 @@
       t === T.WALL_WINDOW ||
       t === T.WALL_BRICK ||
       t === T.WALL_STONE ||
+      t === T.WALL_LOG ||
       t === T.FENCE ||
       t === T.TABLE ||
       t === T.WATER
@@ -42,7 +44,13 @@
 
   // Bullets & grenades can fly over water and low fences/tables!
   function isProjectileBlockingTile(t) {
-    return t === T.WALL_TIMBER || t === T.WALL_WINDOW || t === T.WALL_BRICK || t === T.WALL_STONE;
+    return (
+      t === T.WALL_TIMBER ||
+      t === T.WALL_WINDOW ||
+      t === T.WALL_BRICK ||
+      t === T.WALL_STONE ||
+      t === T.WALL_LOG
+    );
   }
 
   // Deterministic PRNG (Mulberry32) seeded from (worldSeed, cx, cy)
@@ -83,8 +91,9 @@
       w: 8,
       h: 6,
       loot: [
-        { kind: 'ammo', amount: 20, label: '+20 Metaka' },
-        { kind: 'wood', amount: 4, label: '+4 Drva' },
+        { kind: 'ammo', amount: 18, label: '+18 Metaka' },
+        { kind: 'food', amount: 1, label: 'Konzerva hrane' },
+        { kind: 'water', amount: 1, label: 'Boca vode' },
         { kind: 'medkit', amount: 40, label: '+40 HP Medkit', inCrate: true }
       ]
     },
@@ -99,8 +108,9 @@
       h: 6,
       loot: [
         { kind: 'wood', amount: 5, label: '+5 Drva' },
-        { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)', inCrate: true },
-        { kind: 'grenade', amount: 1, label: '+1 Granata' }
+        { kind: 'herb', amount: 2, label: '+2 Šumsko bilje' },
+        { kind: 'food', amount: 1, label: 'Konzerva hrane' },
+        { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)', inCrate: true }
       ]
     },
     clinic: {
@@ -114,8 +124,9 @@
       h: 6,
       loot: [
         { kind: 'medkit', amount: 50, label: '+50 HP Medkit' },
-        { kind: 'vest', amount: 35, label: 'Pancirni Prsluk (+35)' },
-        { kind: 'medkit', amount: 50, label: '+50 HP Medkit', inCrate: true }
+        { kind: 'herb', amount: 3, label: '+3 Ljekovito bilje' },
+        { kind: 'water', amount: 1, label: 'Boca vode' },
+        { kind: 'vest', amount: 35, label: 'Pancirni Prsluk (+35)', inCrate: true }
       ]
     },
     police: {
@@ -128,8 +139,9 @@
       w: 10,
       h: 7,
       loot: [
-        { kind: 'weapon', weaponId: 'shotgun', label: 'SAČMARICA!' },
-        { kind: 'weapon', weaponId: 'smg', label: 'SMG UZI!', inCrate: true },
+        { kind: 'gunParts', amount: 1, label: '+1 Dijelovi oružja', inCrate: true },
+        { kind: 'gunpowder', amount: 2, label: '+2 Barut', inCrate: true },
+        { kind: 'scrap', amount: 2, label: '+2 Metalni otpad' },
         { kind: 'vest', amount: 35, label: 'Policijski Prsluk (+35)' },
         { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)' }
       ]
@@ -144,10 +156,10 @@
       w: 10,
       h: 7,
       loot: [
-        { kind: 'weapon', weaponId: 'shotgun', label: 'SAČMARICA!' },
-        { kind: 'medkit', amount: 45, label: '+45 HP Medkit' },
-        { kind: 'ammo', amount: 28, label: '+28 Metaka', inCrate: true },
-        { kind: 'wood', amount: 5, label: '+5 Drva', inCrate: true }
+        { kind: 'food', amount: 2, label: '+2 Konzerve hrane' },
+        { kind: 'water', amount: 2, label: '+2 Boce vode' },
+        { kind: 'scrap', amount: 2, label: '+2 Metalni otpad', inCrate: true },
+        { kind: 'wood', amount: 4, label: '+4 Drva', inCrate: true }
       ]
     },
     armory: {
@@ -160,9 +172,10 @@
       w: 10,
       h: 7,
       loot: [
-        { kind: 'weapon', weaponId: 'rifle', label: 'AK-47 PUŠKA!' },
-        { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)' },
-        { kind: 'ammo', amount: 38, label: '+38 Metaka', inCrate: true },
+        { kind: 'gunParts', amount: 2, label: '+2 Dijelovi oružja', inCrate: true },
+        { kind: 'gunpowder', amount: 3, label: '+3 Barut', inCrate: true },
+        { kind: 'scrap', amount: 3, label: '+3 Metalni otpad' },
+        { kind: 'ammo', amount: 20, label: '+20 Metaka', inCrate: true },
         { kind: 'vest', amount: 35, label: 'Pancirni Prsluk (+35)' }
       ]
     }
@@ -202,33 +215,43 @@
         return tiles[idx(lx, ly)];
       }
 
-      // 1. Base vibrant meadow grass + darker shaded grass patches (just like reference image!)
+      // Biome regions: 3x3 Towns separated by 2-sector-wide Deep Forests (towns reappear after crossing the forest!)
+      const rx = ((cx % 5) + 5) % 5;
+      const ry = ((cy % 5) + 5) % 5;
+      const isTown = (rx <= 1 || rx === 4) && (ry <= 1 || ry === 4);
+      const isForest = !isTown;
+
+      // 1. Base meadow / dark forest floor
       for (let ly = 0; ly < CHUNK_SIZE; ly++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-          setTile(lx, ly, T.GRASS, Math.floor(rng() * 4));
+          if (isForest) {
+            setTile(lx, ly, rng() < 0.62 ? T.GRASS_DARK : T.GRASS, Math.floor(rng() * 4));
+          } else {
+            setTile(lx, ly, T.GRASS, Math.floor(rng() * 4));
+          }
         }
       }
 
-      // Sculpt 3-5 rectangular/organic dark meadow patches
-      const patchCount = 3 + Math.floor(rng() * 4);
+      // Sculpt organic grass/forest floor patches
+      const patchCount = isForest ? 5 + Math.floor(rng() * 4) : 3 + Math.floor(rng() * 4);
       for (let p = 0; p < patchCount; p++) {
         const px = Math.floor(rng() * (CHUNK_SIZE - 5));
         const py = Math.floor(rng() * (CHUNK_SIZE - 5));
         const pw = 3 + Math.floor(rng() * 5);
         const ph = 3 + Math.floor(rng() * 5);
+        const patchTile = isForest && rng() < 0.4 ? T.GRASS : T.GRASS_DARK;
         for (let y = py; y < Math.min(CHUNK_SIZE, py + ph); y++) {
           for (let x = px; x < Math.min(CHUNK_SIZE, px + pw); x++) {
-            setTile(x, y, T.GRASS_DARK, Math.floor(rng() * 2));
+            setTile(x, y, patchTile, Math.floor(rng() * 2));
           }
         }
       }
 
-      // 2. Determine seamless chunk road/path connectivity
-      // Every even row/col chunk carries a main paved road; odd chunks carry scenic cobblestone lanes or crossroads!
-      const hasHorizRoad = Math.abs(cy) % 2 === 0;
-      const hasVertRoad = Math.abs(cx) % 2 === 0;
-      const hasHorizCobble = !hasHorizRoad && rng() < 0.65;
-      const hasVertCobble = !hasVertRoad && rng() < 0.65;
+      // 2. Determine road/trail connectivity (paved city roads ONLY inside town; rustic trails in forest!)
+      const hasHorizRoad = !isForest && Math.abs(cy) % 2 === 0;
+      const hasVertRoad = !isForest && Math.abs(cx) % 2 === 0;
+      const hasHorizCobble = !hasHorizRoad && rng() < (isForest ? 0.25 : 0.65);
+      const hasVertCobble = !hasVertRoad && rng() < (isForest ? 0.25 : 0.65);
 
       // Roads sit at local indices 10..13 (4 tiles = 320px = 6.4m two-lane road!) with sidewalks at 9 and 14
       if (hasHorizRoad) {
@@ -242,8 +265,12 @@
         }
       } else if (hasHorizCobble) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-          setTile(lx, 11, T.COBBLE, lx % 2);
-          setTile(lx, 12, T.COBBLE, (lx + 1) % 2);
+          if (isForest) {
+            if (lx % 2 === 0) setTile(lx, 11 + (lx % 3 === 0 ? 1 : 0), T.STEPPING, lx % 2);
+          } else {
+            setTile(lx, 11, T.COBBLE, lx % 2);
+            setTile(lx, 12, T.COBBLE, (lx + 1) % 2);
+          }
         }
       }
 
@@ -263,8 +290,12 @@
         }
       } else if (hasVertCobble) {
         for (let ly = 0; ly < CHUNK_SIZE; ly++) {
-          setTile(11, ly, T.COBBLE, ly % 2);
-          setTile(12, ly, T.COBBLE, (ly + 1) % 2);
+          if (isForest) {
+            if (ly % 2 === 0) setTile(11 + (ly % 3 === 0 ? 1 : 0), ly, T.STEPPING, ly % 2);
+          } else {
+            setTile(11, ly, T.COBBLE, ly % 2);
+            setTile(12, ly, T.COBBLE, (ly + 1) % 2);
+          }
         }
       }
 
@@ -348,24 +379,50 @@
           if (w >= 9) setTile(lx + w - 2, ly + 1, T.TABLE);
         }
 
-        // Place loot pickups & crates inside the building
-        const interiorSpots = [];
-        for (let ty = ly + 2; ty <= ly + h - 2; ty++) {
-          for (let tx = lx + 2; tx <= lx + w - 3; tx++) {
-            if (getLocal(tx, ty) === tmpl.floorType) {
-              interiorSpots.push([tx, ty]);
-            }
+        // Place loot pickups & crates inside the building (never blocking doorways!)
+        const safeInteriorSpots = [];
+        const fallbackInteriorSpots = [];
+        for (let ty = ly + 1; ty <= ly + h - 2; ty++) {
+          for (let tx = lx + 1; tx <= lx + w - 2; tx++) {
+            if (getLocal(tx, ty) !== tmpl.floorType) continue;
+            const nearDoor = doorList.some(
+              (d) => Math.abs(tx - d.lx) <= 1 && Math.abs(ty - d.ly) <= 1
+            );
+            if (!nearDoor) safeInteriorSpots.push([tx, ty]);
+            else fallbackInteriorSpots.push([tx, ty]);
           }
         }
         // Shuffle spots deterministically
-        for (let i = interiorSpots.length - 1; i > 0; i--) {
+        for (let i = safeInteriorSpots.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
-          [interiorSpots[i], interiorSpots[j]] = [interiorSpots[j], interiorSpots[i]];
+          [safeInteriorSpots[i], safeInteriorSpots[j]] = [safeInteriorSpots[j], safeInteriorSpots[i]];
+        }
+        for (let i = fallbackInteriorSpots.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [fallbackInteriorSpots[i], fallbackInteriorSpots[j]] = [fallbackInteriorSpots[j], fallbackInteriorSpots[i]];
         }
 
-        tmpl.loot.forEach((item, idxLoot) => {
-          if (idxLoot >= interiorSpots.length) return;
-          const [ix, iy] = interiorSpots[idxLoot];
+        let safeIdx = 0;
+        let fallbackIdx = 0;
+        const sectorDist = Math.abs(cx) + Math.abs(cy);
+        tmpl.loot.forEach((rawItem) => {
+          let item = rawItem;
+          // Weapons are rare and gated by sector distance; failed rolls become ammo crates
+          if (item.kind === 'weapon') {
+            const tooClose = item.minDist && sectorDist < item.minDist;
+            const missedRoll = item.chance !== undefined && rng() > item.chance;
+            if (tooClose || missedRoll) {
+              item = { kind: 'ammo', amount: 14, label: '+14 Metaka', inCrate: true };
+            }
+          }
+          let spot = null;
+          if (safeIdx < safeInteriorSpots.length) {
+            spot = safeInteriorSpots[safeIdx++];
+          } else if (!item.inCrate && fallbackIdx < fallbackInteriorSpots.length) {
+            spot = fallbackInteriorSpots[fallbackIdx++];
+          }
+          if (!spot) return;
+          const [ix, iy] = spot;
           const wx = (baseTx + ix + 0.5) * TILE_SIZE;
           const wy = (baseTy + iy + 0.5) * TILE_SIZE;
           if (item.inCrate) {
@@ -457,6 +514,8 @@
           }
         }
 
+        const isTree = kind.startsWith('tree');
+        const isChoppable = isTree || kind === 'stump' || kind === 'logPile';
         props.push({
           kind,
           x: wx,
@@ -465,7 +524,11 @@
           colW: opts.colW || 0,
           colH: opts.colH || 0,
           solid: opts.solid !== false,
-          variant: opts.variant || 0
+          variant: opts.variant || 0,
+          hp: isTree ? 60 : isChoppable ? 35 : 0,
+          maxHp: isTree ? 60 : isChoppable ? 35 : 0,
+          woodYield: isTree ? 4 : kind === 'logPile' ? 3 : kind === 'stump' ? 2 : 0,
+          hitFlash: 0
         });
         return true;
       }
@@ -510,24 +573,18 @@
         setTile(19, 6, T.STEPPING);
         setTile(20, 7, T.STEPPING);
 
-        // Police Post in south-east quadrant so Shotgun, SMG, Vest & Helmet are close by on Day 1!
+        // Starter Clinic in south-east quadrant (explore further sectors for Police/Armory guns!)
         addBuilding(15, 16, {
-          ...BUILDING_TEMPLATES.police,
+          ...BUILDING_TEMPLATES.clinic,
           w: 8,
           h: 6
-        }, 'Policijska Postaja', [
+        }, 'Gradska Klinika', [
           { lx: 19, ly: 16 },
           { lx: 15, ly: 19 }
         ]);
 
         // Pond in north-east corner
         addPond(16, 7, 2, 2);
-
-        // Starter red fuel barrels near the crossroads
-        barrels.push(
-          { x: (baseTx + 8.5) * TILE_SIZE, y: (baseTy + 9.5) * TILE_SIZE, hp: 30, exploded: false },
-          { x: (baseTx + 14.5) * TILE_SIZE, y: (baseTy + 14.5) * TILE_SIZE, hp: 30, exploded: false }
-        );
 
         // Full 1:1 scale abandoned cars on the 4-tile main road (plenty of lane room to pass!)
         tryAddProp('car', 18, 10, { allowRoad: true, colW: 194, colH: 64, variant: 1 }); // Police cruiser!
@@ -538,19 +595,80 @@
           { x: (baseTx + 11.5) * TILE_SIZE, y: (baseTy + 11.5) * TILE_SIZE, kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)', bobPhase: 0 },
           { x: (baseTx + 14.5) * TILE_SIZE, y: (baseTy + 8.5) * TILE_SIZE, kind: 'wood', amount: 3, label: '+3 Drva', bobPhase: 1.5 }
         );
+      } else if (isForest) {
+        // ===================================================================
+        // 4A. DEEP WILDERNESS FOREST BIOME (dense woods, ponds, rare cabins!)
+        // ===================================================================
+        if (rng() < 0.24) {
+          const isArmoryCabin = rng() < 0.10;
+          const bTmpl = isArmoryCabin ? BUILDING_TEMPLATES.armory : BUILDING_TEMPLATES.cabin;
+          const b = { ...bTmpl, w: Math.min(8, bTmpl.w), h: Math.min(6, bTmpl.h) };
+          const qx = 3 + Math.floor(rng() * 11);
+          const qy = 3 + Math.floor(rng() * 11);
+          addBuilding(qx, qy, b, isArmoryCabin ? 'Šumski Bunker & Oružarnica' : 'Šumska Koliba');
+        }
+
+        // Forest ponds, log piles, stone caves & workbenches
+        if (rng() < 0.72) {
+          const px = 2 + Math.floor(rng() * 16);
+          const py = 2 + Math.floor(rng() * 16);
+          addPond(px, py, 2 + Math.floor(rng() * 3), 2 + Math.floor(rng() * 3));
+        }
+        if (rng() < 0.65) {
+          tryAddProp('rockMine', 2 + Math.floor(rng() * 20), 2 + Math.floor(rng() * 20), { colW: 136, colH: 72 });
+        }
+        if (rng() < 0.78) {
+          tryAddProp('logPile', 2 + Math.floor(rng() * 20), 2 + Math.floor(rng() * 20), { colW: 86, colH: 42 });
+        }
+        if (rng() < 0.35) {
+          tryAddProp('workbench', 2 + Math.floor(rng() * 20), 2 + Math.floor(rng() * 20), { colW: 96, colH: 42 });
+        }
+
+        // Forest survival pickups (wood, herbs, food, water, occasional scrap)
+        const forestDrops = 2 + Math.floor(rng() * 2);
+        for (let i = 0; i < forestDrops; i++) {
+          const sx = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
+          const sy = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
+          const t = getLocal(sx, sy);
+          if (t === T.GRASS || t === T.GRASS_DARK || t === T.STEPPING) {
+            const r = rng();
+            const loot =
+              r < 0.34 ? { kind: 'wood', amount: 3, label: '+3 Drva' }
+              : r < 0.62 ? { kind: 'herb', amount: 2, label: '+2 Šumsko bilje' }
+              : r < 0.78 ? { kind: 'food', amount: 1, label: 'Konzerva hrane' }
+              : r < 0.90 ? { kind: 'water', amount: 1, label: 'Boca vode' }
+              : { kind: 'scrap', amount: 2, label: '+2 Metalni otpad' };
+            pickups.push({
+              x: (baseTx + sx + 0.5) * TILE_SIZE,
+              y: (baseTy + sy + 0.5) * TILE_SIZE,
+              ...loot,
+              bobPhase: rng() * 6
+            });
+          }
+        }
       } else {
         // ===================================================================
-        // 4. INFINITE PROCEDURAL CHUNKS (guaranteed landmarks near origin + endless variety!)
+        // 4B. TOWN DISTRICT CHUNKS (central 3x3 town around spawn!)
         // ===================================================================
         let chosenBuildingA = null;
         let chosenBuildingB = null;
 
-        // Guarantee key landmark buildings in the 4 immediate cardinal neighbors of spawn!
+        // Weighted town building selection (Police & Armory are now genuinely RARE!)
+        function pickTownBuilding() {
+          const r = rng();
+          if (r < 0.34) return BUILDING_TEMPLATES.cottage;
+          if (r < 0.56) return BUILDING_TEMPLATES.cabin;
+          if (r < 0.72) return BUILDING_TEMPLATES.market;
+          if (r < 0.84) return BUILDING_TEMPLATES.clinic;
+          if (r < 0.94) return BUILDING_TEMPLATES.police; // 10% rare!
+          return BUILDING_TEMPLATES.armory;               // 6% very rare!
+        }
+
         if (cx === -1 && cy === 0) {
           chosenBuildingA = BUILDING_TEMPLATES.clinic;
           chosenBuildingB = BUILDING_TEMPLATES.cottage;
         } else if (cx === 1 && cy === 0) {
-          chosenBuildingA = BUILDING_TEMPLATES.armory;
+          chosenBuildingA = BUILDING_TEMPLATES.cottage;
           chosenBuildingB = BUILDING_TEMPLATES.cabin;
         } else if (cx === 0 && cy === 1) {
           chosenBuildingA = BUILDING_TEMPLATES.market;
@@ -559,21 +677,12 @@
           chosenBuildingA = BUILDING_TEMPLATES.cottage;
           chosenBuildingB = BUILDING_TEMPLATES.clinic;
         } else {
-          // Infinite procedural district selection
           const roll = rng();
-          const pool = [
-            BUILDING_TEMPLATES.cottage,
-            BUILDING_TEMPLATES.cabin,
-            BUILDING_TEMPLATES.clinic,
-            BUILDING_TEMPLATES.police,
-            BUILDING_TEMPLATES.market,
-            BUILDING_TEMPLATES.armory
-          ];
           if (roll < 0.78) {
-            chosenBuildingA = pool[Math.floor(rng() * pool.length)];
+            chosenBuildingA = pickTownBuilding();
           }
           if (roll < 0.42) {
-            chosenBuildingB = pool[Math.floor(rng() * pool.length)];
+            chosenBuildingB = pickTownBuilding();
           }
         }
 
@@ -619,22 +728,7 @@
           tryAddProp('workbench', 2 + Math.floor(rng() * 20), 2 + Math.floor(rng() * 20), { colW: 96, colH: 42 });
         }
 
-        // Explosive barrels & full-size cars along roads
-        const barrelCount = 1 + Math.floor(rng() * 3);
-        for (let i = 0; i < barrelCount; i++) {
-          const bx = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
-          const by = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
-          const t = getLocal(bx, by);
-          if (t === T.SIDEWALK || t === T.GRASS || t === T.COBBLE) {
-            barrels.push({
-              x: (baseTx + bx + 0.5) * TILE_SIZE,
-              y: (baseTy + by + 0.5) * TILE_SIZE,
-              hp: 30,
-              exploded: false
-            });
-          }
-        }
-
+        // Full-size cars along paved town roads
         if (hasHorizRoad && rng() < 0.7) {
           tryAddProp('car', 3 + Math.floor(rng() * 5), rng() < 0.5 ? 10 : 13, { allowRoad: true, colW: 194, colH: 64, variant: Math.floor(rng() * 3) });
         }
@@ -642,20 +736,20 @@
           tryAddProp('car', 16 + Math.floor(rng() * 5), rng() < 0.5 ? 10 : 13, { allowRoad: true, colW: 194, colH: 64, variant: Math.floor(rng() * 3) });
         }
 
-        // Occasional outdoor supply crate or street pickup
-        if (rng() < 0.6) {
+        // Occasional outdoor street pickup (scrap, food, water, ammo, wood)
+        if (rng() < 0.75) {
           const sx = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
           const sy = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
           const t = getLocal(sx, sy);
           if (t === T.GRASS || t === T.GRASS_DARK || t === T.COBBLE || t === T.SIDEWALK) {
             const r = rng();
             const loot =
-              r < 0.30 ? { kind: 'ammo', amount: 20, label: '+20 Metaka' }
-              : r < 0.50 ? { kind: 'wood', amount: 4, label: '+4 Drva' }
-              : r < 0.68 ? { kind: 'medkit', amount: 35, label: '+35 HP' }
-              : r < 0.80 ? { kind: 'vest', amount: 35, label: 'Pancirni Prsluk (+35)' }
-              : r < 0.90 ? { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)' }
-              : { kind: 'grenade', amount: 2, label: '+2 Granate' };
+              r < 0.28 ? { kind: 'scrap', amount: 2, label: '+2 Metalni otpad' }
+              : r < 0.46 ? { kind: 'food', amount: 1, label: 'Konzerva hrane' }
+              : r < 0.64 ? { kind: 'water', amount: 1, label: 'Boca vode' }
+              : r < 0.80 ? { kind: 'ammo', amount: 16, label: '+16 Metaka' }
+              : r < 0.92 ? { kind: 'wood', amount: 3, label: '+3 Drva' }
+              : { kind: 'herb', amount: 2, label: '+2 Ljekovito bilje' };
             pickups.push({
               x: (baseTx + sx + 0.5) * TILE_SIZE,
               y: (baseTy + sy + 0.5) * TILE_SIZE,
@@ -669,8 +763,10 @@
       // =====================================================================
       // 5. TOWERING FOREST TREES, BUSHES, STUMPS & GROUND DETAILS
       // =====================================================================
-      const treeCount = cx === 0 && cy === 0 ? 12 : 14 + Math.floor(rng() * 10);
-      const treeKinds = ['treeOak', 'treeOak', 'treeBirch', 'treeAutumn', 'treePine'];
+      const treeCount = isForest ? 42 + Math.floor(rng() * 16) : cx === 0 && cy === 0 ? 12 : 14 + Math.floor(rng() * 10);
+      const treeKinds = isForest
+        ? ['treePine', 'treePine', 'treeOak', 'treeOak', 'treeBirch', 'treeAutumn']
+        : ['treeOak', 'treeOak', 'treeBirch', 'treeAutumn', 'treePine'];
       for (let i = 0; i < treeCount; i++) {
         const tx = 1 + Math.floor(rng() * (CHUNK_SIZE - 2));
         const ty = 1 + Math.floor(rng() * (CHUNK_SIZE - 2));
@@ -679,7 +775,7 @@
         tryAddProp(kind, tx, ty, { colRadius: 26 });
       }
 
-      const bushCount = 9 + Math.floor(rng() * 7);
+      const bushCount = isForest ? 18 + Math.floor(rng() * 10) : 9 + Math.floor(rng() * 7);
       for (let i = 0; i < bushCount; i++) {
         const tx = 1 + Math.floor(rng() * (CHUNK_SIZE - 2));
         const ty = 1 + Math.floor(rng() * (CHUNK_SIZE - 2));
@@ -687,13 +783,13 @@
         tryAddProp(rng() < 0.45 ? 'bushFlower' : 'bush', tx, ty, { colRadius: 22 });
       }
 
-      const stumpCount = 2 + Math.floor(rng() * 3);
+      const stumpCount = isForest ? 6 + Math.floor(rng() * 5) : 2 + Math.floor(rng() * 3);
       for (let i = 0; i < stumpCount; i++) {
         tryAddProp('stump', 1 + Math.floor(rng() * (CHUNK_SIZE - 2)), 1 + Math.floor(rng() * (CHUNK_SIZE - 2)), { colRadius: 16 });
       }
 
       // Non-blocking decorative wildflowers & red-capped mushrooms!
-      const flowerCount = 16 + Math.floor(rng() * 12);
+      const flowerCount = isForest ? 28 + Math.floor(rng() * 14) : 16 + Math.floor(rng() * 12);
       for (let i = 0; i < flowerCount; i++) {
         const fx = Math.floor(rng() * CHUNK_SIZE);
         const fy = Math.floor(rng() * CHUNK_SIZE);
@@ -710,6 +806,7 @@
         cx,
         cy,
         key,
+        biome: isForest ? 'forest' : 'city',
         tiles,
         tileVar,
         buildings,
@@ -845,6 +942,50 @@
       return null;
     }
 
+    function getBiomeAtPixel(px, py) {
+      const tx = Math.floor(px / TILE_SIZE);
+      const ty = Math.floor(py / TILE_SIZE);
+      return getChunk(tileToChunk(tx), tileToChunk(ty)).biome || 'city';
+    }
+
+    function setTileWorld(tx, ty, tileType, variant = 0) {
+      const cx = tileToChunk(tx);
+      const cy = tileToChunk(ty);
+      const lx = tileToLocal(tx);
+      const ly = tileToLocal(ty);
+      const c = getChunk(cx, cy);
+      c.tiles[ly * CHUNK_SIZE + lx] = tileType;
+      c.tileVar[ly * CHUNK_SIZE + lx] = variant;
+    }
+
+    function addDoorWorld(tx, ty) {
+      const cx = tileToChunk(tx);
+      const cy = tileToChunk(ty);
+      const c = getChunk(cx, cy);
+      if (getDoorAt(tx, ty)) return false;
+      setTileWorld(tx, ty, T.FLOOR_WOOD, 0);
+      c.doors.push({
+        tx,
+        ty,
+        open: false,
+        barricadeHp: 0,
+        maxBarricadeHp: 120,
+        buildingId: null
+      });
+      return true;
+    }
+
+    function hasWaterAdjacent(px, py) {
+      const ptx = Math.floor(px / TILE_SIZE);
+      const pty = Math.floor(py / TILE_SIZE);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (getTile(ptx + dx, pty + dy) === T.WATER) return true;
+        }
+      }
+      return false;
+    }
+
     function addPickup(pickup) {
       const tx = Math.floor(pickup.x / TILE_SIZE);
       const ty = Math.floor(pickup.y / TILE_SIZE);
@@ -873,6 +1014,10 @@
       isProjectileBlocked,
       isCircleBlocked,
       getBuildingAtPixel,
+      getBiomeAtPixel,
+      setTileWorld,
+      addDoorWorld,
+      hasWaterAdjacent,
       addPickup
     };
   }

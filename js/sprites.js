@@ -383,6 +383,30 @@
       }
       px(c, 0, TS - 4, TS, 4, '#131921');
     }),
+    // Pure-wood seamless solid block wall (80 x 80 — no bright top overhang, connects cleanly into a real house!)
+    wallLog3D: makeCanvas(TS, TS, (c) => {
+      // Solid dark-brown timber base
+      px(c, 0, 0, TS, TS, '#2b1b0f');
+      // 5 tightly-fitted horizontal dark oak planks spanning edge-to-edge
+      for (let row = 0; row < 5; row++) {
+        const ly = row * 16;
+        px(c, 0, ly + 1, TS, 14, row % 2 === 0 ? '#57381f' : '#4f331c');
+        px(c, 0, ly + 1, TS, 2, '#694426');     // subtle wood grain highlight
+        px(c, 0, ly + 13, TS, 2, '#382313');    // deep plank seam
+        // Subtle staggered vertical plank joints
+        const jx = (row % 2 === 0) ? 26 : 52;
+        px(c, jx, ly + 1, 2, 14, '#331f10');
+        px(c, 8 + (row * 13) % 44, ly + 6, 14, 2, '#452b17');
+      }
+      // Crisp dark border frame on top & bottom edges for a clean solid block feel
+      px(c, 0, 0, TS, 3, '#21140b');
+      px(c, 0, TS - 3, TS, 3, '#1c1109');
+      // Subtle iron corner rivets
+      px(c, 3, 5, 3, 3, '#1c2029');
+      px(c, TS - 6, 5, 3, 3, '#1c2029');
+      px(c, 3, TS - 8, 3, 3, '#1c2029');
+      px(c, TS - 6, TS - 8, 3, 3, '#1c2029');
+    }),
     doorClosed: makeCanvas(TS, TS, (c) => {
       // Realistic full-size wooden house door (slightly taller visually than a 1.76m human!)
       px(c, 0, 0, TS, TS, '#2b1e15');
@@ -811,37 +835,152 @@
   //    Inspired by modern indie pixel art (dynamic bent-leg stance, sculpted
   //    face/jaw/ear/eyebrows, camo survival gear, rich pixel-by-pixel shading!)
   // =========================================================================
-  const SURVIVOR_PAL = {
-    h: '#2a1d15', // hair dark
-    H: '#473224', // hair mid
-    l: '#634734', // hair highlight
-    r: '#7d2622', // survival bandana dark red
-    R: '#a63630', // survival bandana highlight
-    s: '#e8bc99', // skin highlight
-    S: '#d4a17d', // skin mid
-    d: '#b07e5d', // skin shadow / ear / nose
-    b: '#5c4132', // beard / stubble
-    B: '#3d2a20', // beard dark
-    e: '#161a24', // eyes / brows
-    w: '#eef2f7', // eye glint / teeth
-    j: '#3d4f34', // camo olive mid
-    J: '#536947', // camo olive light
-    k: '#293624', // camo olive dark
-    c: '#4a4332', // camo brown patch
-    u: '#242b33', // undershirt / collar dark
-    p: '#2f3924', // backpack dark
-    P: '#485738', // backpack mid
-    g: '#c7a446', // brass buckle
-    t: '#262d38', // tactical pants dark
-    T: '#384354', // tactical pants mid
-    n: '#4d5b70', // pants knee highlight
-    o: '#1b1d24', // combat boot dark
-    O: '#36322f', // combat boot highlight
-    m: '#15181f'  // subtle boot sole / belt shadow
-  };
+  // 10 DISTINCT HAND-CRAFTED SURVIVOR SKINS (each with unique palette + smooth walk cycle!)
+  const SKIN_DEFS = [
+    {
+      id: 'soldier',
+      name: 'Vojnik',
+      pal: {
+        h: '#2a1d15', H: '#473224', l: '#634734',
+        r: '#7d2622', R: '#a63630',
+        s: '#e8bc99', S: '#d4a17d', d: '#b07e5d',
+        b: '#5c4132', B: '#3d2a20', e: '#161a24', w: '#eef2f7',
+        j: '#3d4f34', J: '#536947', k: '#293624', c: '#4a4332',
+        u: '#242b33', p: '#2f3924', P: '#485738', g: '#c7a446',
+        t: '#262d38', T: '#384354', n: '#4d5b70',
+        o: '#1b1d24', O: '#36322f', m: '#15181f'
+      }
+    },
+    {
+      id: 'swat',
+      name: 'SWAT',
+      pal: {
+        h: '#151a24', H: '#222b3b', l: '#37455e',
+        r: '#1e3c6e', R: '#3362b0',
+        s: '#e3b896', S: '#cfa07c', d: '#a87a59',
+        b: '#2b2522', B: '#1a1715', e: '#11141c', w: '#eef2f7',
+        j: '#1f2838', J: '#2e3c54', k: '#141a24', c: '#263247',
+        u: '#141820', p: '#181e29', P: '#283245', g: '#98a6bf',
+        t: '#181e29', T: '#252e40', n: '#384661',
+        o: '#12151c', O: '#252a36', m: '#0c0e14'
+      }
+    },
+    {
+      id: 'arctic',
+      name: 'Polarni',
+      pal: {
+        h: '#3d332a', H: '#615244', l: '#877564',
+        r: '#2e6f8c', R: '#4da3c7',
+        s: '#f0cbb0', S: '#ddb092', d: '#b88a6e',
+        b: '#5c4b3d', B: '#3d3128', e: '#161a24', w: '#ffffff',
+        j: '#c4d1de', J: '#e1ebf5', k: '#8b9cad', c: '#a4b7c9',
+        u: '#3a4b5c', p: '#4a6075', P: '#6d8aa6', g: '#4fa3cc',
+        t: '#3b4a59', T: '#51667a', n: '#6f879e',
+        o: '#222830', O: '#424c59', m: '#171b21'
+      }
+    },
+    {
+      id: 'desert',
+      name: 'Pustinjak',
+      pal: {
+        h: '#362718', H: '#543e27', l: '#75583a',
+        r: '#9e6c2c', R: '#c98e40',
+        s: '#deb087', S: '#c7966d', d: '#9e704c',
+        b: '#473321', B: '#2e2014', e: '#171412', w: '#f5efe6',
+        j: '#9c865e', J: '#baa377', k: '#6e5c3e', c: '#826b46',
+        u: '#473a28', p: '#5c4a30', P: '#7d6644', g: '#d9b54a',
+        t: '#594832', T: '#756044', n: '#947b59',
+        o: '#33271a', O: '#52402b', m: '#211911'
+      }
+    },
+    {
+      id: 'crimson',
+      name: 'Plaćenik',
+      pal: {
+        h: '#1a1518', H: '#2e252a', l: '#4a3d44',
+        r: '#8f1d24', R: '#c92a34',
+        s: '#e8bc99', S: '#d4a17d', d: '#b07e5d',
+        b: '#3b2c26', B: '#241a16', e: '#16141a', w: '#eef2f7',
+        j: '#782226', J: '#9e2e34', k: '#4d1417', c: '#5c1b20',
+        u: '#1c1c24', p: '#292429', P: '#423a42', g: '#d9a841',
+        t: '#1f222b', T: '#303542', n: '#454c5e',
+        o: '#17161a', O: '#302b2e', m: '#0f0e12'
+      }
+    },
+    {
+      id: 'shadow',
+      name: 'Sjena',
+      pal: {
+        h: '#12151c', H: '#1e2430', l: '#313a4d',
+        r: '#197a82', R: '#2ec4cf',
+        s: '#d9b398', S: '#c2987c', d: '#9c745a',
+        b: '#262b36', B: '#161921', e: '#10141c', w: '#a3f7ff',
+        j: '#1c2029', J: '#2c3240', k: '#11141a', c: '#222a38',
+        u: '#10131a', p: '#161b24', P: '#242d3b', g: '#2ec4cf',
+        t: '#151821', T: '#222736', n: '#333b4f',
+        o: '#0e1017', O: '#212633', m: '#090b10'
+      }
+    },
+    {
+      id: 'medic',
+      name: 'Bolničar',
+      pal: {
+        h: '#4a3520', H: '#6e5132', l: '#947049',
+        r: '#b82525', R: '#e33b3b',
+        s: '#f0c7a8', S: '#d9ab8b', d: '#b58667',
+        b: '#694e34', B: '#473422', e: '#161a24', w: '#ffffff',
+        j: '#d4dce6', J: '#edf2f7', k: '#9aa8b8', c: '#b82e2e',
+        u: '#244d5c', p: '#8c2323', P: '#bd3333', g: '#e8edf5',
+        t: '#243c4a', T: '#335569', n: '#48728a',
+        o: '#1c2229', O: '#36414d', m: '#13171c'
+      }
+    },
+    {
+      id: 'firefighter',
+      name: 'Vatrogasac',
+      pal: {
+        h: '#2b1f18', H: '#473328', l: '#664a3b',
+        r: '#c2361b', R: '#e85031',
+        s: '#e3b694', S: '#cc9b78', d: '#a67656',
+        b: '#4a3527', B: '#2e2017', e: '#17161a', w: '#f5f2eb',
+        j: '#2d313b', J: '#424857', k: '#1c1f26', c: '#d9b532',
+        u: '#7d2219', p: '#3d3326', P: '#5c4d38', g: '#f2cf44',
+        t: '#242730', T: '#363b47', n: '#d9b532',
+        o: '#16171c', O: '#2f323b', m: '#0e0f14'
+      }
+    },
+    {
+      id: 'veteran',
+      name: 'Veteran',
+      pal: {
+        h: '#595f6b', H: '#828a99', l: '#aeb7c7',
+        r: '#a67c22', R: '#deb041',
+        s: '#e0b392', S: '#c79775', d: '#a17354',
+        b: '#6e7582', B: '#4a5059', e: '#161a24', w: '#ffffff',
+        j: '#262320', J: '#3d3731', k: '#171513', c: '#9e7724',
+        u: '#1f1c18', p: '#3b301f', P: '#5c4a2e', g: '#f0c551',
+        t: '#242220', T: '#383430', n: '#544e47',
+        o: '#171513', O: '#332e29', m: '#0f0d0c'
+      }
+    },
+    {
+      id: 'hazmat',
+      name: 'Hazmat',
+      pal: {
+        h: '#2d331c', H: '#444d2b', l: '#62703e',
+        r: '#3d6e26', R: '#60a83b',
+        s: '#e6bc9c', S: '#cfa180', d: '#ab7e5e',
+        b: '#3b4228', B: '#252919', e: '#141a14', w: '#d9ff70',
+        j: '#b59d28', J: '#d9be3b', k: '#7d6b18', c: '#4c5e28',
+        u: '#242b1c', p: '#3d4a26', P: '#586b37', g: '#8fe64c',
+        t: '#6e6019', T: '#948124', n: '#bda633',
+        o: '#1d2117', O: '#363d2b', m: '#12140e'
+      }
+    }
+  ];
 
-  function makePlayerFrame(frameIdx) {
-    // 4-frame athletic running/idle cycle with dynamic bent legs!
+  function makePlayerFrame(frameIdx, palette) {
+    // Smooth, natural 4-frame walk cycle (grounded stride, no awkward wide leg splits!)
     const bob = frameIdx === 1 || frameIdx === 3;
     const topPad = bob ? ['........................'] : [];
     const headTorso = [
@@ -868,53 +1007,55 @@
     ];
 
     const legsByFrame = [
-      // Frame 0: Athletic ready stance (bent forward & back legs like reference!)
-      [
-        '.......tTTt..tTTt.......',
-        '......tTnt....tTnt......',
-        '......tTTt....tTTt......',
-        '......tTtt....tTtt......',
-        '.......tTt....tTTt......',
-        '.......oOo....oOOo......',
-        '......mOOom..mOOOom.....',
-        '......mmmmm..mmmmmm.....'
-      ],
-      // Frame 1: Right stride forward
-      [
-        '.......tTTt.tTTt........',
-        '......tTnt...tTnt.......',
-        '.....tTTt.....tTTt......',
-        '.....tTt.......tTTt.....',
-        '.....oOo.......oOOo.....',
-        '....mOOom.....mOOOom....',
-        '....mmmmm.....mmmmmm....'
-      ],
-      // Frame 2: Passing stride
+      // Frame 0: Clean upright standing stance
       [
         '........tTTttTTt........',
         '........tTnttTnt........',
         '........tTTttTTt........',
-        '........tTtttTtt........',
-        '........tTTttTTt........',
-        '........oOOooOOo........',
-        '.......mOOommOOom.......',
-        '.......mmmmmmmmmm.......'
+        '........tTt..tTt........',
+        '........tTt..tTt........',
+        '........oOo..oOo........',
+        '.......mOOo..oOOm.......',
+        '.......mmmm..mmmm.......'
       ],
-      // Frame 3: Left stride forward
+      // Frame 1: Natural left step forward, right foot slightly back
       [
-        '.......tTTt.tTTt........',
-        '......tTnt...tTnt.......',
-        '......tTTt...tTTt.......',
-        '.....tTTt.....tTt.......',
-        '.....oOOo.....oOo.......',
-        '....mOOOom...mOOom......',
-        '....mmmmmm...mmmmm......'
+        '........tTTttTTt........',
+        '.......tTnt..tTnt.......',
+        '.......tTTt..tTTt.......',
+        '.......tTt....tTt.......',
+        '.......oOo....tTt.......',
+        '......mOOo....oOo.......',
+        '......mmmm....oOOm......',
+        '..............mmmm......'
+      ],
+      // Frame 2: Passing stride (feet neatly aligned)
+      [
+        '........tTTttTTt........',
+        '........tTnttTnt........',
+        '........tTTttTTt........',
+        '........tTTttTTt........',
+        '........tTt..tTt........',
+        '........oOo..oOo........',
+        '.......mOOo..oOOm.......',
+        '.......mmmm..mmmm.......'
+      ],
+      // Frame 3: Natural right step forward, left foot slightly back
+      [
+        '........tTTttTTt........',
+        '.......tTnt..tTnt.......',
+        '.......tTTt..tTTt.......',
+        '.......tTt....tTt.......',
+        '.......tTt....oOo.......',
+        '.......oOo....oOOm......',
+        '......mOOo....mmmm......',
+        '......mmmm..............'
       ]
     ];
 
     const raw = [...topPad, ...headTorso, ...legsByFrame[frameIdx]];
     while (raw.length < 32) raw.push('........................');
-    return fromGrid(raw.slice(0, 32), SURVIVOR_PAL);
+    return fromGrid(raw.slice(0, 32), palette);
   }
 
   // EQUIPPED BALLISTIC KEVLAR VEST OVERLAY (exact 24x32 alignment!)
@@ -1004,14 +1145,14 @@
       r: '#8f9aa8'  // spikes / sight
     };
 
-    if (id === 'bat') {
+    if (id === 'axe' || id === 'bat') {
       const spr = fromGrid([
-        '........................',
-        '..................WWWWW.',
-        '...........WWWWWWWrWWWWr',
-        '....JJJggttWWWWWWWWWWWWW',
-        '...kjjjgsggwwwwwwwrwwwwr',
-        '...kkkkggggt......wwwww.',
+        '..................MMM...',
+        '.................MMrMM..',
+        '................MMmMMM..',
+        '....JJJggttWWWWWWmnn....',
+        '...kjjjgsggwwwwwwwww....',
+        '...kkkkggggt............',
         '........................',
         '........................'
       ], HAND_PAL);
@@ -1078,22 +1219,22 @@
   // =========================================================================
   function makeWalkerFrame(frameIdx) {
     const PAL = {
-      h: '#232922', // ragged dark hair
-      H: '#3a4238', // hair mid
-      g: '#6f875e', // decayed pale green skin
-      G: '#89a375', // skin highlight
-      d: '#4f6342', // skin shadow
-      e: '#161a14', // hollow eye socket
-      r: '#d93232', // red eye glint / fresh blood
-      R: '#781919', // dried dark blood
-      w: '#d9d3be', // jagged teeth
-      c: '#4a3d35', // ragged brown survival vest
-      C: '#635247', // vest highlight
-      k: '#2e2621', // vest dark
-      t: '#262d38', // ripped dark jeans
-      T: '#394354', // jeans highlight
-      o: '#191b21', // tattered shoes
-      O: '#2e313b'
+      h: '#141714', // matted dark corpse hair
+      H: '#242923', // hair mid
+      g: '#526348', // gaunt pale corpse green-grey skin
+      G: '#6d8061', // hollow cheekbone highlight
+      d: '#2c3627', // deep rotten shadow
+      e: '#080908', // pitch-black hollow eye socket
+      r: '#ff1e1e', // piercing glowing blood-red eyes / fresh blood
+      R: '#5e0c0c', // dark coagulated gore
+      w: '#ebe4c5', // exposed jagged teeth / jawbone
+      c: '#2e221e', // blood-soaked tattered jacket
+      C: '#42302a', // jacket highlight
+      k: '#171110', // jacket shadow
+      t: '#1a1e26', // torn dark pants
+      T: '#292f3b',
+      o: '#0e1014',
+      O: '#1e2129'
     };
     const topPad = frameIdx === 1 ? ['........................'] : [];
     const body = [
@@ -1140,19 +1281,19 @@
 
   function makeRunnerFrame(frameIdx) {
     const PAL = {
-      h: '#1f1714',
-      g: '#7d8f6d',
-      G: '#96ab84',
-      d: '#59694c',
-      e: '#141010',
-      r: '#ff3b2f',
-      R: '#7d1818',
-      c: '#5c1d1d', // torn bloody dark crimson hoodie
-      C: '#7d2828',
-      k: '#381111',
-      t: '#1f232b',
-      T: '#323845',
-      o: '#12141a'
+      h: '#120c0c',
+      g: '#616e57',
+      G: '#7d8c70',
+      d: '#384232',
+      e: '#080505',
+      r: '#ff1a1a', // blazing feral crimson eyes
+      R: '#690b0b', // heavy blood splatter
+      c: '#421010', // drenched bloody dark crimson rags
+      C: '#631818',
+      k: '#210707',
+      t: '#14171c',
+      T: '#232833',
+      o: '#0b0c10'
     };
     const body = [
       '........hhhhhh..........',
@@ -1189,18 +1330,18 @@
 
   function makeBruteFrame(frameIdx) {
     const PAL = {
-      d: '#433b4d',
-      p: '#625770', // scarred gray-violet mutated flesh
-      P: '#7c708c',
-      e: '#1a1421',
-      r: '#e6293c', // crimson eyes
-      R: '#781919', // blood
-      a: '#1e232e', // cracked SWAT armor dark
-      A: '#353e4f', // SWAT armor plate
-      m: '#6d7a91', // steel straps
-      t: '#1d1f26',
-      T: '#2e323d',
-      o: '#111217'
+      d: '#282230',
+      p: '#473d54', // monstrous bruised scarred flesh
+      P: '#615570',
+      e: '#09060d',
+      r: '#ff1428', // terrifying glowing red eyes
+      R: '#660b0b', // gore
+      a: '#12161f', // shattered SWAT armor dark
+      A: '#262d3b', // SWAT armor plate
+      m: '#5a667a', // steel straps
+      t: '#14161c',
+      T: '#222630',
+      o: '#0a0b0f'
     };
     const topPad = frameIdx === 1 ? ['..............................'] : [];
     const body = [
@@ -1290,12 +1431,23 @@
     return fromGrid(grid.slice(0, 32), PAL);
   }
 
-  const PLAYER_FRAMES = [makePlayerFrame(0), makePlayerFrame(1), makePlayerFrame(2), makePlayerFrame(3)];
+  const PLAYER_SKINS = SKIN_DEFS.map((s) => ({
+    id: s.id,
+    name: s.name,
+    frames: [
+      makePlayerFrame(0, s.pal),
+      makePlayerFrame(1, s.pal),
+      makePlayerFrame(2, s.pal),
+      makePlayerFrame(3, s.pal)
+    ]
+  }));
+  const PLAYER_FRAMES = PLAYER_SKINS[0].frames;
   const PLAYER_VEST_FRAMES = [makeVestOverlay(false), makeVestOverlay(true), makeVestOverlay(false), makeVestOverlay(true)];
   const PLAYER_HELMET_FRAMES = [makeHelmetOverlay(false), makeHelmetOverlay(true), makeHelmetOverlay(false), makeHelmetOverlay(true)];
 
   const WEAPON_HOLD = {
-    bat: makeWeaponWithHands('bat'),
+    axe: makeWeaponWithHands('axe'),
+    bat: makeWeaponWithHands('axe'),
     pistol: makeWeaponWithHands('pistol'),
     shotgun: makeWeaponWithHands('shotgun'),
     smg: makeWeaponWithHands('smg'),
@@ -1376,16 +1528,247 @@
       px(c, 9, 11, 28, 12, '#202633');
       px(c, 12, 14, 22, 4, '#bcc5d4');
       px(c, 14, 18, 5, 4, '#bcc5d4');
-    }), '#120e07', 2)
+    }), '#120e07', 2),
+
+    scrap: addOutline(makeCanvas(36, 34, (c) => {
+      // Metal scrap plate + bolts + steel bar
+      px(c, 5, 10, 26, 18, '#535e70');
+      px(c, 7, 12, 22, 14, '#738299');
+      px(c, 7, 12, 22, 3, '#a4b4cc');
+      px(c, 10, 16, 4, 4, '#2a313d');
+      px(c, 22, 16, 4, 4, '#2a313d');
+      px(c, 14, 6, 12, 7, '#647287');
+      px(c, 15, 7, 10, 2, '#b4c4db');
+    }), '#0d1016', 2),
+
+    herb: addOutline(makeCanvas(34, 34, (c) => {
+      // Medicinal forest herbs & bandage cloth
+      px(c, 15, 20, 4, 9, '#2b5e2d');
+      fillOval(c, 12, 16, 7, 5, '#3b823e');
+      fillOval(c, 22, 16, 7, 5, '#4aa34e');
+      fillOval(c, 17, 10, 6, 6, '#5ec462');
+      px(c, 15, 8, 4, 3, '#97ed9a');
+    }), '#0c170d', 2),
+
+    food: addOutline(makeCanvas(34, 36, (c) => {
+      // Survival canned beans / rations
+      px(c, 7, 6, 20, 24, '#7c8796');
+      px(c, 9, 5, 16, 4, '#b8c4d4');
+      px(c, 7, 11, 20, 14, '#bf3b2c');
+      px(c, 9, 13, 16, 3, '#e35c4b');
+      px(c, 11, 17, 12, 5, '#f0d27a');
+      px(c, 7, 27, 20, 3, '#586270');
+    }), '#120d0d', 2),
+
+    water: addOutline(makeCanvas(32, 38, (c) => {
+      // Clean blue survival water bottle
+      px(c, 12, 4, 8, 5, '#2b5e8c');
+      px(c, 11, 8, 10, 4, '#7ec8f2');
+      px(c, 8, 12, 16, 21, '#2d82c4');
+      px(c, 10, 14, 12, 17, '#4ca8eb');
+      px(c, 11, 15, 4, 13, '#8fd4ff');
+      px(c, 8, 20, 16, 5, '#e8f4fc');
+    }), '#0b141f', 2),
+
+    gunpowder: addOutline(makeCanvas(34, 36, (c) => {
+      // Dark gunpowder canister with crimson hazard band
+      px(c, 8, 5, 18, 5, '#3b4252');
+      px(c, 11, 3, 12, 3, '#6d788c');
+      px(c, 6, 10, 22, 21, '#262933');
+      px(c, 8, 12, 18, 17, '#383d4a');
+      px(c, 6, 16, 22, 8, '#a62626');
+      px(c, 8, 17, 18, 3, '#d63e3e');
+      px(c, 14, 18, 6, 4, '#ffe066'); // flame/powder emblem
+    }), '#0c0e14', 2),
+
+    gunParts: addOutline(makeCanvas(38, 34, (c) => {
+      // Precision machined gun receiver, barrel & bolt spring
+      px(c, 4, 10, 22, 9, '#495466');
+      px(c, 5, 11, 20, 3, '#8f9eb8');
+      px(c, 22, 12, 12, 4, '#606d82');
+      px(c, 22, 12, 12, 1, '#bac9e0');
+      px(c, 8, 19, 10, 7, '#303745');
+      px(c, 10, 20, 6, 4, '#59667d');
+      // Brass recoil spring & pins
+      px(c, 20, 20, 12, 5, '#b89437');
+      px(c, 22, 21, 2, 3, '#f0d06e');
+      px(c, 26, 21, 2, 3, '#f0d06e');
+      px(c, 30, 21, 2, 3, '#f0d06e');
+    }), '#0c0e14', 2),
+
+    mapItem: addOutline(makeCanvas(36, 34, (c) => {
+      // Folded survival parchment map with green forest, grey road & red X pin
+      px(c, 4, 5, 28, 24, '#bfa878');
+      px(c, 6, 7, 8, 20, '#d6c192');
+      px(c, 14, 7, 8, 20, '#c4ae7c');
+      px(c, 22, 7, 8, 20, '#d6c192');
+      // Mini green forest + grey road lines
+      px(c, 7, 9, 6, 7, '#4c7a45');
+      px(c, 23, 17, 6, 8, '#4c7a45');
+      px(c, 6, 16, 24, 3, '#6d7380');
+      px(c, 16, 7, 3, 20, '#6d7380');
+      // Red X waypoint marker
+      px(c, 23, 9, 2, 2, '#d93232');
+      px(c, 27, 9, 2, 2, '#d93232');
+      px(c, 25, 11, 2, 2, '#d93232');
+      px(c, 23, 13, 2, 2, '#d93232');
+      px(c, 27, 13, 2, 2, '#d93232');
+    }), '#140f0a', 2),
+
+    wallKit: addOutline(makeCanvas(36, 36, (c) => {
+      // Solid dark-oak wooden wall block icon
+      px(c, 4, 4, 28, 28, '#2b1b0f');
+      for (const ly of [6, 13, 20, 27]) {
+        px(c, 5, ly, 26, 5, '#593a20');
+        px(c, 5, ly, 26, 1, '#704a2a');
+        px(c, 5, ly + 4, 26, 1, '#382313');
+      }
+      px(c, 16, 6, 2, 6, '#331f10');
+      px(c, 22, 13, 2, 6, '#331f10');
+      px(c, 12, 20, 2, 6, '#331f10');
+    }), '#120d09', 2),
+
+    doorKit: addOutline(makeCanvas(34, 38, (c) => {
+      px(c, 6, 4, 22, 30, '#4d3422');
+      px(c, 9, 7, 16, 24, '#785235');
+      px(c, 9, 12, 16, 3, '#262b36');
+      px(c, 9, 24, 16, 3, '#262b36');
+      px(c, 20, 17, 4, 4, '#d9b54a');
+    }), '#120d09', 2),
+
+    floorKit: addOutline(makeCanvas(36, 36, (c) => {
+      px(c, 4, 6, 28, 24, '#6b4d34');
+      for (let y = 6; y < 30; y += 8) {
+        px(c, 4, y, 28, 2, '#8f6948');
+        px(c, 4, y + 6, 28, 2, '#473220');
+      }
+      px(c, 16, 6, 2, 8, '#473220');
+      px(c, 24, 14, 2, 8, '#473220');
+      px(c, 12, 22, 2, 8, '#473220');
+    }), '#120d09', 2),
+
+    trapKit: addOutline(makeCanvas(36, 34, (c) => {
+      // Wooden base with gleaming iron spikes
+      px(c, 4, 20, 28, 9, '#6e4c2e');
+      px(c, 6, 21, 24, 3, '#8f663f');
+      for (const sx of [7, 15, 23]) {
+        px(c, sx, 11, 5, 10, '#788599');
+        px(c, sx + 1, 7, 3, 5, '#cfd9e8');
+        px(c, sx + 2, 5, 1, 3, '#ffffff');
+      }
+    }), '#0d1016', 2)
+  };
+
+  // =========================================================================
+  // 7. MINECRAFT-STYLE CRISP PIXEL WEAPON ICONS FOR HOTBAR & INVENTORY (32x32)
+  // =========================================================================
+  const WEAPON_ICONS = {
+    // Diagonal survival woodcutter AXE (Minecraft axe style!)
+    axe: addOutline(makeCanvas(32, 32, (c) => {
+      // Diagonal wooden handle from bottom-left to top-right
+      for (let i = 0; i < 19; i++) {
+        const x = 6 + i;
+        const y = 25 - i;
+        px(c, x, y, 3, 3, i < 4 ? '#36261a' : i % 2 === 0 ? '#9e6b3b' : '#7d522b');
+        if (i >= 4) px(c, x, y, 1, 1, '#c48d56');
+      }
+      // Sharp steel axe head at top-right!
+      px(c, 18, 5, 9, 6, '#5c687d');
+      px(c, 19, 4, 7, 3, '#8f9eb8');
+      px(c, 22, 10, 6, 5, '#5c687d');
+      px(c, 25, 6, 3, 9, '#b8c7e0');
+      px(c, 27, 7, 2, 7, '#eef5ff'); // gleaming sharp edge
+    }), '#0c0e14', 1),
+
+    // Crisp 9mm tactical pistol
+    pistol: addOutline(makeCanvas(32, 32, (c) => {
+      // Slide & barrel
+      px(c, 7, 9, 19, 6, '#586478');
+      px(c, 8, 9, 17, 2, '#9aa8bf');
+      px(c, 7, 13, 19, 2, '#343c4a');
+      px(c, 24, 10, 2, 2, '#1a1e26'); // muzzle
+      px(c, 8, 8, 2, 1, '#cfd8e8');  // rear sight
+      px(c, 23, 8, 2, 1, '#cfd8e8'); // front sight
+      // Frame, trigger guard & grip
+      px(c, 8, 15, 11, 3, '#2d3340');
+      px(c, 13, 17, 4, 4, '#20242e');
+      px(c, 14, 18, 2, 2, '#586478'); // trigger
+      px(c, 7, 17, 6, 9, '#2a2f3b');
+      px(c, 8, 18, 4, 7, '#3f4759');
+      px(c, 6, 24, 6, 2, '#1b1f29');
+    }), '#0c0e14', 1),
+
+    // Classic pump-action 12G Shotgun
+    shotgun: addOutline(makeCanvas(32, 32, (c) => {
+      // Long steel barrel + under-barrel tube
+      px(c, 11, 11, 18, 3, '#6c788c');
+      px(c, 11, 11, 18, 1, '#a9b6cc');
+      px(c, 13, 14, 13, 2, '#3c4454');
+      // Wooden pump forend
+      px(c, 16, 14, 7, 4, '#9c6633');
+      px(c, 17, 14, 5, 1, '#bd8348');
+      // Receiver
+      px(c, 9, 12, 7, 5, '#3b4354');
+      px(c, 11, 13, 3, 2, '#7d8a9e');
+      // Angled wooden stock
+      px(c, 5, 14, 5, 4, '#8a582b');
+      px(c, 3, 16, 5, 5, '#784b23');
+      px(c, 4, 16, 4, 2, '#a8703b');
+      px(c, 2, 17, 2, 5, '#252933'); // buttpad
+    }), '#0c0e14', 1),
+
+    // Compact SMG Uzi with vertical magazine
+    smg: addOutline(makeCanvas(32, 32, (c) => {
+      // Suppressor / barrel tip
+      px(c, 23, 11, 6, 3, '#495263');
+      px(c, 23, 11, 6, 1, '#7c889e');
+      // Boxy Uzi receiver
+      px(c, 7, 9, 16, 7, '#3d4554');
+      px(c, 8, 9, 14, 2, '#77849c');
+      px(c, 10, 12, 6, 2, '#242933');
+      // Folding stock stub
+      px(c, 4, 10, 3, 5, '#2a303b');
+      // Grip + long vertical magazine
+      px(c, 12, 16, 5, 6, '#2b313d');
+      px(c, 13, 16, 3, 11, '#4c5669');
+      px(c, 14, 17, 1, 9, '#7a879e');
+      px(c, 12, 26, 5, 2, '#20242e');
+    }), '#0c0e14', 1),
+
+    // Iconic AK-47 Assault Rifle
+    rifle: addOutline(makeCanvas(32, 32, (c) => {
+      // Barrel + front sight post
+      px(c, 22, 11, 8, 2, '#5a6578');
+      px(c, 22, 11, 8, 1, '#92a0b8');
+      px(c, 27, 8, 2, 3, '#5a6578');
+      // Wooden upper/lower handguard
+      px(c, 16, 11, 6, 4, '#a66b32');
+      px(c, 16, 11, 6, 1, '#c98949');
+      // Receiver & dust cover
+      px(c, 9, 11, 8, 5, '#3b4352');
+      px(c, 10, 11, 6, 2, '#69758a');
+      // Wooden stock
+      px(c, 3, 13, 6, 4, '#8f5928');
+      px(c, 2, 14, 4, 5, '#78481f');
+      px(c, 3, 13, 5, 1, '#b5763c');
+      // Grip
+      px(c, 9, 16, 3, 5, '#2b313d');
+      // Signature curved banana magazine!
+      px(c, 14, 16, 4, 4, '#59422b');
+      px(c, 15, 19, 4, 4, '#6e5236');
+      px(c, 16, 22, 4, 3, '#473422');
+    }), '#0c0e14', 1)
   };
 
   window.PIXEL_SPRITES = {
     TILES,
     PROPS,
+    PLAYER_SKINS,
     PLAYER_FRAMES,
     PLAYER_VEST_FRAMES,
     PLAYER_HELMET_FRAMES,
     WEAPON_HOLD,
+    WEAPON_ICONS,
     ZOMBIE_SPRITES,
     PICKUPS
   };

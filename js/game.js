@@ -25,6 +25,11 @@
     armorText: document.getElementById('armorText'),
     armorFill: document.getElementById('armorFill'),
     stamFill: document.getElementById('stamFill'),
+    hungerText: document.getElementById('hungerText'),
+    hungerFill: document.getElementById('hungerFill'),
+    thirstText: document.getElementById('thirstText'),
+    thirstFill: document.getElementById('thirstFill'),
+    buildBanner: document.getElementById('buildBanner'),
     dayBadge: document.getElementById('dayBadge'),
     phaseSub: document.getElementById('phaseSub'),
     locationPill: document.getElementById('locationPill'),
@@ -38,6 +43,70 @@
     reloadHint: document.getElementById('reloadHint'),
     weaponHotbar: document.getElementById('weaponHotbar'),
     startOverlay: document.getElementById('startOverlay'),
+    skinOverlay: document.getElementById('skinOverlay'),
+    multiplayerOverlay: document.getElementById('multiplayerOverlay'),
+    optionsOverlay: document.getElementById('optionsOverlay'),
+    settingsOverlay: document.getElementById('settingsOverlay'),
+    btnMenuSingle: document.getElementById('btnMenuSingle'),
+    btnMenuMulti: document.getElementById('btnMenuMulti'),
+    btnMenuOptions: document.getElementById('btnMenuOptions'),
+    btnMenuSettings: document.getElementById('btnMenuSettings'),
+    btnSkinPrev: document.getElementById('btnSkinPrev'),
+    btnSkinNext: document.getElementById('btnSkinNext'),
+    btnSkinBack: document.getElementById('btnSkinBack'),
+    skinPreviewCanvas: document.getElementById('skinPreviewCanvas'),
+    skinCarouselName: document.getElementById('skinCarouselName'),
+    skinCarouselIndex: document.getElementById('skinCarouselIndex'),
+    mpNameInput: document.getElementById('mpNameInput'),
+    btnMpPickSkin: document.getElementById('btnMpPickSkin'),
+    btnMpHost: document.getElementById('btnMpHost'),
+    btnMpJoin: document.getElementById('btnMpJoin'),
+    btnMpBack: document.getElementById('btnMpBack'),
+    mpRoomCodeBox: document.getElementById('mpRoomCodeBox'),
+    mpRoomCodeText: document.getElementById('mpRoomCodeText'),
+    mpJoinCodeInput: document.getElementById('mpJoinCodeInput'),
+    mpStatusText: document.getElementById('mpStatusText'),
+    btnOptionsBack: document.getElementById('btnOptionsBack'),
+    btnSettingsBack: document.getElementById('btnSettingsBack'),
+    btnSetSfx: document.getElementById('btnSetSfx'),
+    btnSetShake: document.getElementById('btnSetShake'),
+    btnSetCrosshair: document.getElementById('btnSetCrosshair'),
+    btnResetRecord: document.getElementById('btnResetRecord'),
+    skinGrid: document.getElementById('skinGrid'),
+    inventoryOverlay: document.getElementById('inventoryOverlay'),
+    inventoryGrid: document.getElementById('inventoryGrid'),
+    invStatsBar: document.getElementById('invStatsBar'),
+    invSelectedPanel: document.getElementById('invSelectedPanel'),
+    invMsg: document.getElementById('invMsg'),
+    invBadge: document.getElementById('invBadge'),
+    btnInventory: document.getElementById('btnInventory'),
+    btnCloseInventory: document.getElementById('btnCloseInventory'),
+    equipHelmetSlot: document.getElementById('equipHelmetSlot'),
+    equipHelmetContent: document.getElementById('equipHelmetContent'),
+    equipHelmetDur: document.getElementById('equipHelmetDur'),
+    equipHelmetDurFill: document.getElementById('equipHelmetDurFill'),
+    equipVestSlot: document.getElementById('equipVestSlot'),
+    equipVestContent: document.getElementById('equipVestContent'),
+    equipVestDur: document.getElementById('equipVestDur'),
+    equipVestDurFill: document.getElementById('equipVestDurFill'),
+    invPlayerCanvas: document.getElementById('invPlayerCanvas'),
+    dollHeadZone: document.getElementById('dollHeadZone'),
+    dollBodyZone: document.getElementById('dollBodyZone'),
+    tabBackpack: document.getElementById('tabBackpack'),
+    tabCrafting: document.getElementById('tabCrafting'),
+    backpackView: document.getElementById('backpackView'),
+    craftingView: document.getElementById('craftingView'),
+    craftResourcesBar: document.getElementById('craftResourcesBar'),
+    craftMsg: document.getElementById('craftMsg'),
+    craftingGrid: document.getElementById('craftingGrid'),
+    minimapWrap: document.getElementById('minimapWrap'),
+    waypointHud: document.getElementById('waypointHud'),
+    wpArrow: document.getElementById('wpArrow'),
+    wpText: document.getElementById('wpText'),
+    bigMapOverlay: document.getElementById('bigMapOverlay'),
+    bigMapCanvas: document.getElementById('bigMapCanvas'),
+    btnClearWaypoint: document.getElementById('btnClearWaypoint'),
+    btnCloseBigMap: document.getElementById('btnCloseBigMap'),
     pauseOverlay: document.getElementById('pauseOverlay'),
     gameOverOverlay: document.getElementById('gameOverOverlay'),
     gameOverStats: document.getElementById('gameOverStats'),
@@ -52,16 +121,16 @@
 
   const WEAPON_DEFS = [
     {
-      id: 'bat',
+      id: 'axe',
       key: '1',
-      icon: 'BAT',
-      short: 'Palica',
-      name: 'Bejzbol Palica',
+      icon: 'AXE',
+      short: 'Sjekira',
+      name: 'Sjekira',
       melee: true,
-      damage: 44,
-      range: 104,
-      fireRate: 0.38,
-      knockback: 460
+      damage: 46,
+      range: 108,
+      fireRate: 0.42,
+      knockback: 420
     },
     {
       id: 'pistol',
@@ -149,7 +218,297 @@
   let activeChunks = [];
   let running = false;
   let paused = false;
+  let inventoryOpen = false;
+  let bigMapOpen = false;
+  let activeInvTab = 'backpack';
+  let buildMode = null; // 'wallKit' | 'doorKit' | 'floorKit' | 'trapKit' | null
+  let selectedInvIndex = -1;
+  let draggedInvIndex = -1;
+  let selectedSkinIdx = 0;
   let gameOver = false;
+  let spikeTraps = [];
+  let playerWallHp = new Map();
+  let waypoint = null; // { x, y } in world coordinates
+  let bigMapOrigin = { startTx: 0, startTy: 0, cellW: 1, cellH: 1 };
+  let zombieFlow = { originTx: 0, originTy: 0, size: 28, dist: null, timer: 0, ptx: 0, pty: 0 };
+  let currentWorldSeed = 123456;
+  let skinReturnMode = 'single'; // 'single' | 'multi'
+
+  const CROSSHAIR_COLORS = [
+    { name: 'BIJELA', hex: '#ffffff' },
+    { name: 'ZELENA', hex: '#7ee787' },
+    { name: 'ŽUTA', hex: '#ffd452' },
+    { name: 'CRVENA', hex: '#ff5252' },
+    { name: 'PLAVA', hex: '#5cc8ff' }
+  ];
+  const gameSettings = { shake: true, crosshairIdx: 0 };
+
+  const mp = {
+    active: false,
+    isHost: false,
+    peer: null,
+    conn: null,
+    roomCode: '',
+    name: 'Ivor',
+    remote: null,
+    sendTimer: 0
+  };
+
+  const CRAFT_RECIPES = [
+    // Navigation Map (unlocks Top-Right Radar + [M] Big Map with Waypoint!)
+    { id: 'mapItem', name: 'Taktička Mapa (Radar + M)', out: { kind: 'mapItem', amount: 1, label: 'Taktička Mapa' }, cost: { wood: 3, herb: 2, scrap: 1 } },
+    // Craftable Guns (require rare Gun Parts + Gunpowder from Police/Armory!)
+    { id: 'shotgun', name: 'Sačmarica 12G', out: { kind: 'weapon', weaponId: 'shotgun', amount: 1, label: 'Sačmarica 12G' }, cost: { gunParts: 2, gunpowder: 3, scrap: 6, wood: 4 } },
+    { id: 'smg', name: 'SMG Uzi', out: { kind: 'weapon', weaponId: 'smg', amount: 1, label: 'SMG Uzi' }, cost: { gunParts: 3, gunpowder: 4, scrap: 8, wood: 3 } },
+    { id: 'rifle', name: 'Jurišna Puška AK-47', out: { kind: 'weapon', weaponId: 'rifle', amount: 1, label: 'Jurišna Puška AK-47' }, cost: { gunParts: 5, gunpowder: 6, scrap: 12, wood: 5 } },
+    // House Building Kits
+    { id: 'wallKit', name: 'Drveni zid (x2)', out: { kind: 'wallKit', amount: 2, label: 'Drveni zid' }, cost: { wood: 2 } },
+    { id: 'doorKit', name: 'Drvena vrata (x1)', out: { kind: 'doorKit', amount: 1, label: 'Drvena vrata' }, cost: { wood: 2, scrap: 1 } },
+    { id: 'floorKit', name: 'Drveni pod (x2)', out: { kind: 'floorKit', amount: 2, label: 'Drveni pod' }, cost: { wood: 1 } },
+    { id: 'trapKit', name: 'Zamka sa šiljcima (x1)', out: { kind: 'trapKit', amount: 1, label: 'Zamka sa šiljcima' }, cost: { wood: 2, scrap: 1 } },
+    // Survival & Gear
+    { id: 'medkit', name: 'Medkit (+45 HP)', out: { kind: 'medkit', amount: 45, label: 'Medkit (+45 HP)' }, cost: { herb: 2, wood: 1 } },
+    { id: 'ammo', name: 'Paket metaka (+15)', out: { kind: 'ammo', amount: 15, label: '+15 Metaka' }, cost: { scrap: 2, gunpowder: 1 } },
+    { id: 'grenade', name: 'Ručna granata (x1)', out: { kind: 'grenade', amount: 1, label: 'Ručna granata' }, cost: { scrap: 2, gunpowder: 2 } },
+    { id: 'vest', name: 'Pancirni prsluk (+35)', out: { kind: 'vest', amount: 35, label: 'Pancirni Prsluk (+35)' }, cost: { scrap: 4, herb: 2 } },
+    { id: 'helmet', name: 'Taktička kaciga (+25)', out: { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)' }, cost: { scrap: 3, herb: 1 } }
+  ];
+
+  function loadSelectedSkin() {
+    const skins = window.PIXEL_SPRITES && window.PIXEL_SPRITES.PLAYER_SKINS;
+    if (!skins || !skins.length) return 0;
+    try {
+      const saved = parseInt(localStorage.getItem('deadblock_skin') || '0', 10);
+      if (!Number.isNaN(saved) && saved >= 0 && saved < skins.length) return saved;
+    } catch {}
+    return 0;
+  }
+
+  function saveSelectedSkin(idx) {
+    selectedSkinIdx = idx;
+    try { localStorage.setItem('deadblock_skin', String(idx)); } catch {}
+  }
+
+  function getSelectedPlayerFrames() {
+    const S = window.PIXEL_SPRITES;
+    if (!S) return [];
+    const skin = S.PLAYER_SKINS && S.PLAYER_SKINS[selectedSkinIdx];
+    return skin ? skin.frames : S.PLAYER_FRAMES;
+  }
+
+  function renderSkinPicker() {
+    const S = window.PIXEL_SPRITES;
+    if (!S || !S.PLAYER_SKINS) return;
+    const skins = S.PLAYER_SKINS;
+    const skin = skins[selectedSkinIdx] || skins[0];
+
+    // Large crisp pixel-art carousel preview!
+    if (el.skinPreviewCanvas) {
+      const sctx = el.skinPreviewCanvas.getContext('2d');
+      const cw = el.skinPreviewCanvas.width;
+      const ch = el.skinPreviewCanvas.height;
+      sctx.clearRect(0, 0, cw, ch);
+      sctx.imageSmoothingEnabled = false;
+
+      // Ground shadow
+      sctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      sctx.beginPath();
+      sctx.ellipse(cw / 2, ch - 18, 48, 13, 0, 0, Math.PI * 2);
+      sctx.fill();
+
+      // 6x crisp pixel scaling (24x32 -> 144x192)
+      const dw = 144;
+      const dh = 192;
+      sctx.drawImage(skin.frames[0], Math.floor((cw - dw) / 2), Math.floor((ch - dh) / 2) - 4, dw, dh);
+    }
+
+    if (el.skinCarouselName) el.skinCarouselName.textContent = skin.name.toUpperCase();
+    if (el.skinCarouselIndex) el.skinCarouselIndex.textContent = `${selectedSkinIdx + 1} / ${skins.length}`;
+  }
+
+  function showMenuScreen(name) {
+    const screens = {
+      main: el.startOverlay,
+      skin: el.skinOverlay,
+      multi: el.multiplayerOverlay,
+      options: el.optionsOverlay,
+      settings: el.settingsOverlay
+    };
+    for (const [k, node] of Object.entries(screens)) {
+      if (node) node.classList.toggle('hidden', k !== name);
+    }
+    if (name === 'skin') {
+      renderSkinPicker();
+      if (el.btnStartGame) {
+        el.btnStartGame.textContent = skinReturnMode === 'multi' ? 'POTVRDI SKIN' : 'ZAPOČNI IGRU';
+      }
+    }
+  }
+
+  function setMpStatus(msg, isWarn = false) {
+    if (!el.mpStatusText) return;
+    el.mpStatusText.textContent = msg;
+    el.mpStatusText.classList.toggle('warn', isWarn);
+  }
+
+  function mpSend(payload) {
+    if (mp.conn && mp.conn.open) {
+      try { mp.conn.send(payload); } catch {}
+    }
+  }
+
+  function bindMpConnection(conn) {
+    mp.conn = conn;
+    mp.active = true;
+
+    conn.on('open', () => {
+      if (mp.isHost) {
+        mpSend({
+          type: 'init',
+          seed: currentWorldSeed,
+          day,
+          isNight,
+          phaseTimer,
+          hostName: mp.name
+        });
+        showBanner('PRIJATELJ SE PRIDRUŽIO SOBI!', true);
+      } else {
+        setMpStatus('Spojeno! Učitavam zajednički svijet...');
+      }
+    });
+
+    conn.on('data', (msg) => {
+      if (!msg || !msg.type) return;
+      if (msg.type === 'init' && !mp.isHost) {
+        initGame(msg.seed);
+        day = msg.day || 1;
+        isNight = Boolean(msg.isNight);
+        phaseTimer = msg.phaseTimer || DAY_DURATION;
+        showBanner(`SPOJEN U SOBU (${msg.hostName || 'HOST'})!`, true);
+      } else if (msg.type === 'state') {
+        mp.remote = {
+          x: msg.x,
+          y: msg.y,
+          angle: msg.angle,
+          skinIdx: msg.skinIdx || 0,
+          weaponId: msg.weaponId || 'pistol',
+          vest: msg.vest || 0,
+          helmet: msg.helmet || 0,
+          hp: msg.hp || 100,
+          moving: Boolean(msg.moving),
+          walkAnim: msg.walkAnim || 0,
+          name: msg.name || 'Prijatelj'
+        };
+      } else if (msg.type === 'shoot') {
+        const w = WEAPON_DEFS.find((wd) => wd.id === msg.weaponId) || WEAPON_DEFS[1];
+        if (!w.melee) {
+          bullets.push({
+            x: msg.x, y: msg.y, prevX: msg.x, prevY: msg.y,
+            vx: Math.cos(msg.angle) * w.speed,
+            vy: Math.sin(msg.angle) * w.speed,
+            angle: msg.angle, caliber: w.id,
+            damage: w.damage, knockback: w.knockback, life: 0.65
+          });
+          muzzleFlashes.push({ x: msg.x, y: msg.y, angle: msg.angle, life: 0.06, maxLife: 0.06, scale: 1 });
+        }
+      } else if (msg.type === 'build' && world) {
+        if (msg.isDoor) world.addDoorWorld(msg.tx, msg.ty);
+        else world.setTileWorld(msg.tx, msg.ty, msg.tile, 0);
+        zombieFlow.timer = 0;
+      } else if (msg.type === 'door' && world) {
+        const d = world.getDoorAt(msg.tx, msg.ty);
+        if (d) {
+          d.open = msg.open;
+          d.barricadeHp = msg.barricadeHp;
+          zombieFlow.timer = 0;
+        }
+      }
+    });
+
+    conn.on('close', () => {
+      mp.remote = null;
+      mp.conn = null;
+      if (running) showBanner('PRIJATELJ JE NAPUSTIO SOBU', false);
+    });
+  }
+
+  function startMultiplayerHost() {
+    if (typeof window.Peer === 'undefined') {
+      setMpStatus('Multiplayer zahtijeva internet vezu (PeerJS se nije učitao).', true);
+      return;
+    }
+    mp.name = (el.mpNameInput && el.mpNameInput.value.trim()) || 'Ivor';
+    mp.isHost = true;
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    mp.roomCode = code;
+    if (mp.peer) { try { mp.peer.destroy(); } catch {} }
+    setMpStatus('Otvaram sobu...');
+
+    const peer = new window.Peer(`deadblock-ivor-${code}`);
+    mp.peer = peer;
+    peer.on('open', () => {
+      if (el.mpRoomCodeText) el.mpRoomCodeText.textContent = code;
+      if (el.mpRoomCodeBox) el.mpRoomCodeBox.classList.remove('hidden');
+      setMpStatus(`Soba ${code} otvorena! Pokrećem igru — pošalji kod prijatelju.`);
+      const seed = Math.floor(Math.random() * 1000000);
+      initGame(seed);
+      showBanner(`MULTIPLAYER SOBA: ${code} — POŠALJI KOD PRIJATELJU!`, true);
+    });
+    peer.on('connection', (conn) => bindMpConnection(conn));
+    peer.on('error', (err) => {
+      setMpStatus(`Greška spajanja (${err.type || 'mreža'}). Pokušaj ponovno.`, true);
+    });
+  }
+
+  function joinMultiplayerRoom() {
+    if (typeof window.Peer === 'undefined') {
+      setMpStatus('Multiplayer zahtijeva internet vezu (PeerJS se nije učitao).', true);
+      return;
+    }
+    const code = (el.mpJoinCodeInput && el.mpJoinCodeInput.value.trim()) || '';
+    if (code.length < 4) {
+      setMpStatus('Unesi 4-znamenkasti kod sobe prijatelja!', true);
+      return;
+    }
+    mp.name = (el.mpNameInput && el.mpNameInput.value.trim()) || 'Prijatelj';
+    mp.isHost = false;
+    mp.roomCode = code;
+    if (mp.peer) { try { mp.peer.destroy(); } catch {} }
+    setMpStatus(`Spajam se na sobu ${code}...`);
+
+    const peer = new window.Peer();
+    mp.peer = peer;
+    peer.on('open', () => {
+      const conn = peer.connect(`deadblock-ivor-${code}`, { reliable: false });
+      bindMpConnection(conn);
+    });
+    peer.on('error', () => {
+      setMpStatus(`Soba ${code} nije pronađena ili je host zatvorio igru.`, true);
+    });
+  }
+
+  // Cached crisp pixel-art data URLs for hotbar & Minecraft-style inventory slots
+  const iconUrlCache = {};
+  function getSpriteUrl(key, canvasSpr) {
+    if (!canvasSpr) return '';
+    if (!iconUrlCache[key]) iconUrlCache[key] = canvasSpr.toDataURL();
+    return iconUrlCache[key];
+  }
+
+  function getWeaponIconUrl(weaponId) {
+    const S = window.PIXEL_SPRITES;
+    if (!S) return '';
+    const spr = (S.WEAPON_ICONS && S.WEAPON_ICONS[weaponId]) || S.PICKUPS.weapon;
+    return getSpriteUrl(`w_${weaponId}`, spr);
+  }
+
+  function getItemIconUrl(item) {
+    const S = window.PIXEL_SPRITES;
+    if (!S || !item) return '';
+    if (item.kind === 'weapon') return getWeaponIconUrl(item.weaponId);
+    const spr = S.PICKUPS[item.kind] || S.PICKUPS.ammo;
+    return getSpriteUrl(`p_${item.kind}`, spr);
+  }
 
   let player = null;
   let zombies = [];
@@ -215,8 +574,9 @@
     ctx.imageSmoothingEnabled = false;
   }
 
-  function initGame() {
-    world = window.DeadBlockWorld.createWorld();
+  function initGame(forcedSeed = null) {
+    currentWorldSeed = typeof forcedSeed === 'number' ? forcedSeed : Math.floor(Math.random() * 1000000);
+    world = window.DeadBlockWorld.createWorld(currentWorldSeed);
     const ts = world.TILE_SIZE;
 
     player = {
@@ -231,10 +591,22 @@
       helmet: 0,
       maxHelmet: 25,
       stamina: 100,
-      wood: 5,
-      grenades: 2,
-      ammoReserve: 54,
-      unlocked: { bat: true, pistol: true, shotgun: false, smg: false, rifle: false },
+      hunger: 100,
+      thirst: 100,
+      hasMap: false,
+      wood: 2,
+      grenades: 1,
+      ammoReserve: 18,
+      inventory: [
+        { kind: 'ammo', count: 24, amount: 24, label: 'Meci' },
+        { kind: 'medkit', count: 1, amount: 40, label: 'Medkit (+40 HP)' },
+        { kind: 'food', count: 2, amount: 40, label: 'Konzerva hrane' },
+        { kind: 'water', count: 2, amount: 45, label: 'Boca vode' },
+        { kind: 'wood', count: 4, amount: 4, label: 'Drvo za gradnju' },
+        { kind: 'herb', count: 1, amount: 1, label: 'Ljekovito bilje' },
+        { kind: 'grenade', count: 1, amount: 1, label: 'Ručna granata' }
+      ],
+      unlocked: { axe: true, pistol: true, shotgun: false, smg: false, rifle: false },
       mags: { pistol: 12, shotgun: 6, smg: 30, rifle: 24 },
       weaponIdx: 1,
       fireCd: 0,
@@ -263,6 +635,11 @@
     scorchDecals = [];
     shells = [];
     floatTexts = [];
+    spikeTraps = [];
+    playerWallHp = new Map();
+    waypoint = null;
+    bigMapOpen = false;
+    buildMode = null;
     meleeSwingVisual = null;
     screenFlash = 0;
 
@@ -286,6 +663,7 @@
     spawnCooldown = 0;
     kills = 0;
     paused = false;
+    inventoryOpen = false;
     gameOver = false;
     running = true;
 
@@ -297,12 +675,21 @@
     for (let i = 0; i < 6; i++) spawnZombie('walker');
 
     el.startOverlay.classList.add('hidden');
+    if (el.skinOverlay) el.skinOverlay.classList.add('hidden');
+    if (el.multiplayerOverlay) el.multiplayerOverlay.classList.add('hidden');
+    if (el.optionsOverlay) el.optionsOverlay.classList.add('hidden');
+    if (el.settingsOverlay) el.settingsOverlay.classList.add('hidden');
+    el.inventoryOverlay.classList.add('hidden');
+    if (el.bigMapOverlay) el.bigMapOverlay.classList.add('hidden');
+    if (el.minimapWrap) el.minimapWrap.classList.add('hidden');
+    if (el.waypointHud) el.waypointHud.classList.add('hidden');
+    if (el.buildBanner) el.buildBanner.classList.add('hidden');
     el.pauseOverlay.classList.add('hidden');
     el.gameOverOverlay.classList.add('hidden');
     el.hudTop.classList.remove('hidden');
     el.hudBottom.classList.remove('hidden');
 
-    showBanner('DAN 1 — PRONAĐI PRSLUK, KACIGU I ORUŽJE PRIJE NOĆI', true);
+    showBanner('DAN 1 — SJEKIROM [1] SIJECI DRVA I CRAFTAJ OPREMU NA [TAB]', true);
     renderHotbar();
     updateHUD();
   }
@@ -462,8 +849,120 @@
     };
   }
 
-  // Compute smart navigation target for a zombie so it actively routes around buildings & breaks down doors!
+  function rebuildZombieFlowField() {
+    if (!world || !player) return;
+    const ts = world.TILE_SIZE;
+    const size = zombieFlow.size;
+    const half = Math.floor(size / 2);
+    const ptx = Math.floor(player.x / ts);
+    const pty = Math.floor(player.y / ts);
+    const originTx = ptx - half;
+    const originTy = pty - half;
+
+    const dist = new Int16Array(size * size);
+    dist.fill(9999);
+
+    const startIdx = half * size + half;
+    dist[startIdx] = 0;
+
+    // Small priority-bucket queue (doors cost 2, normal tiles cost 1 -> always routes around solid walls to doors!)
+    const queue = [[half, half, 0]];
+    let head = 0;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+    while (head < queue.length) {
+      const [lx, ly, d] = queue[head++];
+      const curIdx = ly * size + lx;
+      if (d > dist[curIdx]) continue;
+
+      for (const [dx, dy] of dirs) {
+        const nx = lx + dx;
+        const ny = ly + dy;
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+        const wtx = originTx + nx;
+        const wty = originTy + ny;
+
+        const door = world.getDoorAt(wtx, wty);
+        let stepCost = 1;
+        if (door) {
+          stepCost = (!door.open || door.barricadeHp > 0) ? 2 : 1;
+        } else if (world.isTileBlocked(wtx, wty, true)) {
+          continue; // Solid walls (including player-built WALL_LOG!) are impassable
+        }
+
+        const nIdx = ny * size + nx;
+        const nd = d + stepCost;
+        if (nd < dist[nIdx]) {
+          dist[nIdx] = nd;
+          queue.push([nx, ny, nd]);
+        }
+      }
+    }
+
+    zombieFlow.originTx = originTx;
+    zombieFlow.originTy = originTy;
+    zombieFlow.ptx = ptx;
+    zombieFlow.pty = pty;
+    zombieFlow.dist = dist;
+    zombieFlow.timer = 0.25;
+  }
+
+  function getFlowFieldNav(z, ts) {
+    if (!zombieFlow.dist) return null;
+    const size = zombieFlow.size;
+    const ztx = Math.floor(z.x / ts);
+    const zty = Math.floor(z.y / ts);
+    const lx = ztx - zombieFlow.originTx;
+    const ly = zty - zombieFlow.originTy;
+    if (lx < 1 || ly < 1 || lx >= size - 1 || ly >= size - 1) return null;
+
+    const dirs = [
+      [1, 0], [-1, 0], [0, 1], [0, -1],
+      [1, 1], [1, -1], [-1, 1], [-1, -1]
+    ];
+    let bestD = zombieFlow.dist[ly * size + lx];
+    let bestTx = ztx;
+    let bestTy = zty;
+    let bestDoor = null;
+
+    for (const [dx, dy] of dirs) {
+      const nlx = lx + dx;
+      const nly = ly + dy;
+      const nd = zombieFlow.dist[nly * size + nlx];
+      if (nd >= 9999) continue;
+      // For diagonal moves, don't cut through solid wall corners
+      if (dx !== 0 && dy !== 0) {
+        const dA = zombieFlow.dist[ly * size + nlx];
+        const dB = zombieFlow.dist[nly * size + lx];
+        if (dA >= 9999 || dB >= 9999) continue;
+      }
+      if (nd < bestD) {
+        bestD = nd;
+        bestTx = ztx + dx;
+        bestTy = zty + dy;
+        bestDoor = world.getDoorAt(bestTx, bestTy);
+      }
+    }
+
+    if (bestTx === ztx && bestTy === zty) return null;
+    const cx = (bestTx + 0.5) * ts;
+    const cy = (bestTy + 0.5) * ts;
+    return {
+      x: cx,
+      y: cy,
+      door: bestDoor,
+      doorWp: bestDoor ? { cx, cy } : null
+    };
+  }
+
+  // Compute smart navigation target for a zombie so it actively routes around BOTH pre-built AND player-built houses to doors!
   function getZombieNavTarget(z, playerBldg, ts) {
+    // 0. If zombie has no direct line of sight to player, use BFS flow-field first (handles custom player-built houses & doors of any shape!)
+    if (!hasLineOfSight(z.x, z.y, player.x, player.y)) {
+      const flowNav = getFlowFieldNav(z, ts);
+      if (flowNav) return flowNav;
+    }
+
     const zBldg = world.getBuildingAtPixel(z.x, z.y);
 
     // 1. If zombie is inside a DIFFERENT building than the player, exit through its nearest door first
@@ -563,6 +1062,7 @@
       if (door.lockHp <= 0) {
         door.open = true;
         door.lockHp = 30;
+        zombieFlow.timer = 0;
         window.retroSFX.door();
         spawnParticles(dcx, dcy - 18, '#8f5d34', 10, 170, 6);
         addFloatText(dcx, dcy - 36, 'VRATA RAZBIJENA!', '#e05252');
@@ -727,6 +1227,73 @@
           }
         }
       }
+
+      // AXE CHOPPING: Chop down trees, stumps & log piles for Wood!
+      let choppedOne = false;
+      for (const chunk of activeChunks) {
+        if (choppedOne) break;
+        for (let i = chunk.props.length - 1; i >= 0; i--) {
+          const pr = chunk.props[i];
+          if (!pr.hp || pr.hp <= 0 || !pr.woodYield) continue;
+          const dx = pr.x - player.x;
+          const dy = pr.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          const hitSpan = pr.colW ? Math.max(pr.colW, pr.colH) * 0.5 : (pr.colRadius || 26);
+          if (dist <= w.range + hitSpan) {
+            let diff = Math.atan2(dy, dx) - player.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) < 1.2) {
+              pr.hp -= 25;
+              pr.hitFlash = 0.14;
+              window.retroSFX.barricade();
+              spawnParticles(pr.x, pr.y - 28, '#8f6030', 10, 190, 6);
+              if (pr.kind.startsWith('tree')) {
+                spawnParticles(pr.x, pr.y - 60, '#3e7338', 7, 150, 5);
+              }
+              addFloatText(pr.x, pr.y - 54, '-25', '#d9a857');
+              if (pr.hp <= 0) {
+                const yieldWood = pr.woodYield;
+                chunk.props.splice(i, 1);
+                spawnParticles(pr.x, pr.y - 30, '#a67443', 18, 240, 7);
+                applyLoot({ kind: 'wood', amount: yieldWood, label: `+${yieldWood} Drva` });
+              }
+              choppedOne = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!choppedOne) {
+        // AXE WALL BREAKING: Break player-built wooden walls (T.WALL_LOG) and get the Drveni zid back!
+        const ts = world.TILE_SIZE;
+        for (const probeDist of [48, 88]) {
+          const px = player.x + Math.cos(player.angle) * probeDist;
+          const py = player.y + Math.sin(player.angle) * probeDist;
+          const wtx = Math.floor(px / ts);
+          const wty = Math.floor(py / ts);
+          if (world.getTile(wtx, wty) === world.T.WALL_LOG) {
+            const key = `${wtx},${wty}`;
+            const nextHp = (playerWallHp.has(key) ? playerWallHp.get(key) : 75) - 25;
+            const wcx = (wtx + 0.5) * ts;
+            const wcy = (wty + 0.5) * ts;
+            window.retroSFX.barricade();
+            spawnParticles(wcx, wcy, '#8f6030', 10, 180, 6);
+            addFloatText(wcx, wcy - 28, '-25', '#d9a857');
+            if (nextHp <= 0) {
+              playerWallHp.delete(key);
+              world.setTileWorld(wtx, wty, world.T.GRASS, 0);
+              zombieFlow.timer = 0;
+              mpSend({ type: 'build', tx: wtx, ty: wty, tile: world.T.GRASS, isDoor: false });
+              spawnParticles(wcx, wcy, '#a67443', 18, 220, 7);
+              applyLoot({ kind: 'wallKit', amount: 1, label: 'Drveni zid' });
+            } else {
+              playerWallHp.set(key, nextHp);
+            }
+            break;
+          }
+        }
+      }
       return;
     }
 
@@ -741,7 +1308,7 @@
     player.mags[w.id]--;
     player.fireCd = w.fireRate;
     player.recoil = Math.min(16, (player.recoil || 0) + (w.recoil || 6));
-    camera.shake = Math.max(camera.shake, w.shake || 3);
+    if (gameSettings.shake) camera.shake = Math.max(camera.shake, w.shake || 3);
 
     if (w.id === 'pistol') window.retroSFX.shootPistol();
     else if (w.id === 'shotgun') window.retroSFX.shootShotgun();
@@ -761,6 +1328,7 @@
     const spawnY = muzzleClear ? rawMuzzleY : shoulderY + Math.sin(player.angle) * 8;
 
     // Dynamic crisp pixel muzzle flash + light burst + wispy gunpowder smoke!
+    mpSend({ type: 'shoot', x: spawnX, y: spawnY, angle: player.angle, weaponId: w.id });
     muzzleFlashes.push({
       x: spawnX,
       y: spawnY,
@@ -913,13 +1481,19 @@
       spawnParticles(z.x, z.y - 36, bloodCol, 16, 260, 9);
       addBloodDecal(z.x, z.y, z.type === 'spitter' ? '#2c541e' : '#4f0e0e', 22);
       const dropRoll = Math.random();
-      if (dropRoll < 0.28) {
+      if (z.type === 'brute' && dropRoll < 0.65) {
+        const drop = dropRoll < 0.35
+          ? { kind: 'gunParts', amount: 1, label: '+1 Dijelovi oružja' }
+          : { kind: 'gunpowder', amount: 2, label: '+2 Barut' };
+        world.addPickup({ x: z.x, y: z.y, ...drop, bobPhase: Math.random() * 6 });
+      } else if (dropRoll < 0.42) {
         const drop =
-          dropRoll < 0.13 ? { kind: 'ammo', amount: 14, label: '+14 Metaka' }
-          : dropRoll < 0.19 ? { kind: 'wood', amount: 2, label: '+2 Drva' }
-          : dropRoll < 0.23 ? { kind: 'medkit', amount: 25, label: '+25 HP' }
-          : dropRoll < 0.26 ? { kind: 'helmet', amount: 25, label: 'Taktička Kaciga (+25)' }
-          : { kind: 'grenade', amount: 1, label: '+1 Granata' };
+          dropRoll < 0.14 ? { kind: 'scrap', amount: 1, label: '+1 Metalni otpad' }
+          : dropRoll < 0.20 ? { kind: 'gunpowder', amount: 1, label: '+1 Barut' }
+          : dropRoll < 0.28 ? { kind: 'ammo', amount: 10, label: '+10 Metaka' }
+          : dropRoll < 0.34 ? { kind: 'food', amount: 1, label: 'Konzerva hrane' }
+          : dropRoll < 0.39 ? { kind: 'water', amount: 1, label: 'Boca vode' }
+          : { kind: 'herb', amount: 1, label: '+1 Ljekovito bilje' };
         world.addPickup({ x: z.x, y: z.y, ...drop, bobPhase: Math.random() * 6 });
       }
       const idx = zombies.indexOf(z);
@@ -976,77 +1550,932 @@
     el.gameOverOverlay.classList.remove('hidden');
   }
 
-  function applyLoot(loot) {
-    if (loot.kind === 'medkit') {
-      player.hp = Math.min(player.maxHp, player.hp + loot.amount);
-      window.retroSFX.heal();
-      addFloatText(player.x, player.y - 96, loot.label, '#6fd678');
-    } else if (loot.kind === 'vest') {
-      player.vest = player.maxVest;
-      window.retroSFX.pickup();
-      addFloatText(player.x, player.y - 96, 'OBUČEN PRSLUK!', '#70b8e8');
-    } else if (loot.kind === 'helmet') {
-      player.helmet = player.maxHelmet;
-      window.retroSFX.pickup();
-      addFloatText(player.x, player.y - 96, 'STAVLJENA KACIGA!', '#89c497');
-    } else if (loot.kind === 'ammo') {
-      player.ammoReserve += loot.amount;
-      window.retroSFX.pickup();
-      addFloatText(player.x, player.y - 96, loot.label, '#e0bf52');
+  function getInventoryBadgeCount() {
+    if (!player || !player.inventory) return 0;
+    return player.inventory.length;
+  }
+
+  function addToInventory(loot) {
+    const inv = player.inventory;
+    if (loot.kind === 'ammo') {
+      const existing = inv.find((i) => i.kind === 'ammo');
+      if (existing) existing.count += loot.amount;
+      else inv.push({ kind: 'ammo', count: loot.amount, amount: loot.amount, label: 'Meci' });
     } else if (loot.kind === 'wood') {
-      player.wood += loot.amount;
-      window.retroSFX.pickup();
-      addFloatText(player.x, player.y - 96, loot.label, '#ba8c52');
+      const existing = inv.find((i) => i.kind === 'wood');
+      if (existing) existing.count += loot.amount;
+      else inv.push({ kind: 'wood', count: loot.amount, amount: loot.amount, label: 'Drvo za barikade' });
     } else if (loot.kind === 'grenade') {
-      player.grenades += loot.amount;
-      window.retroSFX.pickup();
-      addFloatText(player.x, player.y - 96, loot.label, '#e08942');
+      const existing = inv.find((i) => i.kind === 'grenade');
+      if (existing) existing.count += loot.amount;
+      else inv.push({ kind: 'grenade', count: loot.amount, amount: 1, label: 'Ručna granata' });
+    } else if (loot.kind === 'medkit') {
+      const existing = inv.find((i) => i.kind === 'medkit' && i.amount === loot.amount);
+      if (existing) existing.count += 1;
+      else inv.push({ kind: 'medkit', count: 1, amount: loot.amount, label: `Medkit (+${loot.amount} HP)` });
+    } else if (loot.kind === 'vest') {
+      const existing = inv.find((i) => i.kind === 'vest');
+      if (existing) existing.count += 1;
+      else inv.push({ kind: 'vest', count: 1, amount: loot.amount || 35, label: 'Pancirni Prsluk (+35)' });
+    } else if (loot.kind === 'helmet') {
+      const existing = inv.find((i) => i.kind === 'helmet');
+      if (existing) existing.count += 1;
+      else inv.push({ kind: 'helmet', count: 1, amount: loot.amount || 25, label: 'Taktička Kaciga (+25)' });
+    } else if (loot.kind === 'scrap') {
+      const existing = inv.find((i) => i.kind === 'scrap');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'scrap', count: loot.amount || 1, amount: 1, label: 'Metalni otpad' });
+    } else if (loot.kind === 'herb') {
+      const existing = inv.find((i) => i.kind === 'herb');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'herb', count: loot.amount || 1, amount: 1, label: 'Ljekovito bilje' });
+    } else if (loot.kind === 'gunpowder') {
+      const existing = inv.find((i) => i.kind === 'gunpowder');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'gunpowder', count: loot.amount || 1, amount: 1, label: 'Barut' });
+    } else if (loot.kind === 'gunParts') {
+      const existing = inv.find((i) => i.kind === 'gunParts');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'gunParts', count: loot.amount || 1, amount: 1, label: 'Dijelovi oružja' });
+    } else if (loot.kind === 'food') {
+      const existing = inv.find((i) => i.kind === 'food');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'food', count: loot.amount || 1, amount: 40, label: 'Konzerva hrane' });
+    } else if (loot.kind === 'water') {
+      const existing = inv.find((i) => i.kind === 'water');
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: 'water', count: loot.amount || 1, amount: 45, label: 'Boca vode' });
+    } else if (loot.kind === 'wallKit' || loot.kind === 'doorKit' || loot.kind === 'floorKit' || loot.kind === 'trapKit') {
+      const existing = inv.find((i) => i.kind === loot.kind);
+      const defaultLabels = { wallKit: 'Drveni zid', doorKit: 'Drvena vrata', floorKit: 'Drveni pod', trapKit: 'Zamka sa šiljcima' };
+      if (existing) existing.count += (loot.amount || 1);
+      else inv.push({ kind: loot.kind, count: loot.amount || 1, amount: 1, label: loot.label || defaultLabels[loot.kind] });
+    } else if (loot.kind === 'mapItem') {
+      const existing = inv.find((i) => i.kind === 'mapItem');
+      if (existing) existing.count += 1;
+      else inv.push({ kind: 'mapItem', count: 1, amount: 1, label: 'Taktička Mapa' });
     } else if (loot.kind === 'weapon') {
-      const idx = WEAPON_DEFS.findIndex((w) => w.id === loot.weaponId);
-      if (idx >= 0) {
-        const wasLocked = !player.unlocked[loot.weaponId];
-        player.unlocked[loot.weaponId] = true;
-        player.ammoReserve += 24;
+      const existing = inv.find((i) => i.kind === 'weapon' && i.weaponId === loot.weaponId);
+      const wDef = WEAPON_DEFS.find((w) => w.id === loot.weaponId);
+      const wName = wDef ? wDef.name : loot.label;
+      if (existing) existing.count += 1;
+      else inv.unshift({ kind: 'weapon', weaponId: loot.weaponId, count: 1, amount: 1, label: wName });
+    }
+  }
+
+  function applyLoot(loot) {
+    addToInventory(loot);
+    window.retroSFX.pickup();
+
+    const colorMap = {
+      medkit: '#6fd678',
+      vest: '#70b8e8',
+      helmet: '#89c497',
+      ammo: '#e0bf52',
+      wood: '#ba8c52',
+      grenade: '#e08942',
+      weapon: '#ffd452'
+    };
+    addFloatText(player.x, player.y - 96, `U RUKSAK: ${loot.label}`, colorMap[loot.kind] || '#fff');
+
+    if (loot.kind === 'weapon') {
+      const wDef = WEAPON_DEFS.find((w) => w.id === loot.weaponId);
+      const wName = wDef ? wDef.name.toUpperCase() : loot.label;
+      showBanner(`PRONAĐENO: ${wName} — OTVORI [TAB] ZA OPREMANJE`, true);
+    }
+
+    updateHUD();
+    if (inventoryOpen) renderInventory();
+  }
+
+  function setInvMessage(text, isWarn = false) {
+    if (!el.invMsg) return;
+    el.invMsg.textContent = text;
+    el.invMsg.classList.toggle('warn', isWarn);
+  }
+
+  function useInventoryItem(index, useAll = false) {
+    const item = player.inventory[index];
+    if (!item) return;
+
+    if (item.kind === 'medkit') {
+      if (player.hp >= player.maxHp) {
+        setInvMessage('Zdravlje je već puno (100/100)!', true);
+        return;
+      }
+      player.hp = Math.min(player.maxHp, player.hp + item.amount);
+      item.count -= 1;
+      window.retroSFX.heal();
+      setInvMessage(`Iskorišten ${item.label} — zdravlje obnovljeno!`);
+    } else if (item.kind === 'vest') {
+      if (player.vest >= player.maxVest) {
+        setInvMessage('Već imaš pun pancirni prsluk!', true);
+        return;
+      }
+      player.vest = player.maxVest;
+      item.count -= 1;
+      window.retroSFX.pickup();
+      setInvMessage('Pancirni prsluk obučen!');
+    } else if (item.kind === 'helmet') {
+      if (player.helmet >= player.maxHelmet) {
+        setInvMessage('Već imaš punu taktičku kacigu!', true);
+        return;
+      }
+      player.helmet = player.maxHelmet;
+      item.count -= 1;
+      window.retroSFX.pickup();
+      setInvMessage('Taktička kaciga stavljena!');
+    } else if (item.kind === 'ammo') {
+      const take = useAll ? item.count : Math.min(15, item.count);
+      player.ammoReserve += take;
+      item.count -= take;
+      window.retroSFX.reload();
+      setInvMessage(`Prebačeno +${take} metaka u aktivnu rezervu.`);
+    } else if (item.kind === 'wood') {
+      const take = useAll ? item.count : Math.min(3, item.count);
+      player.wood += take;
+      item.count -= take;
+      window.retroSFX.pickup();
+      setInvMessage(`Prebačeno +${take} drva za barikadiranje.`);
+    } else if (item.kind === 'grenade') {
+      const take = useAll ? item.count : 1;
+      player.grenades += take;
+      item.count -= take;
+      window.retroSFX.pickup();
+      setInvMessage(`Opremljeno +${take} granata na pojas.`);
+    } else if (item.kind === 'food') {
+      if (player.hunger >= 99) {
+        setInvMessage('Nisi gladan (Hrana je već puna)!', true);
+        return;
+      }
+      player.hunger = Math.min(100, player.hunger + (item.amount || 40));
+      player.hp = Math.min(player.maxHp, player.hp + 6);
+      item.count -= 1;
+      window.retroSFX.heal();
+      setInvMessage('Pojedena konzerva hrane (+40 Hrana, +6 HP)!');
+    } else if (item.kind === 'water') {
+      if (player.thirst >= 99) {
+        setInvMessage('Nisi žedan (Voda je već puna)!', true);
+        return;
+      }
+      player.thirst = Math.min(100, player.thirst + (item.amount || 45));
+      item.count -= 1;
+      window.retroSFX.heal();
+      setInvMessage('Popijena boca vode (+45 Voda)!');
+    } else if (item.kind === 'wallKit' || item.kind === 'doorKit' || item.kind === 'floorKit' || item.kind === 'trapKit') {
+      enterBuildMode(item.kind);
+      return;
+    } else if (item.kind === 'scrap' || item.kind === 'herb' || item.kind === 'gunpowder' || item.kind === 'gunParts') {
+      setInventoryTab('crafting');
+      setCraftMessage('Ovo je materijal za craftanje — odaberi recept ispod!');
+      return;
+    } else if (item.kind === 'mapItem') {
+      if (player.hasMap) {
+        setInvMessage('Već imaš aktiviranu Taktičku Mapu — pritisni [M]!', true);
+        return;
+      }
+      player.hasMap = true;
+      item.count -= 1;
+      if (el.minimapWrap) el.minimapWrap.classList.remove('hidden');
+      window.retroSFX.dayChime();
+      setInvMessage('Taktička Mapa aktivirana! Radar je otključan — pritisni [M] za veliku mapu.');
+      showBanner('TAKTIČKA MAPA OTKLJUČANA — PRITISNI [M] ZA OZNAČAVANJE CILJA', true);
+    } else if (item.kind === 'weapon') {
+      const wIdx = WEAPON_DEFS.findIndex((w) => w.id === item.weaponId);
+      if (wIdx < 0) return;
+      const wDef = WEAPON_DEFS[wIdx];
+      if (!player.unlocked[item.weaponId]) {
+        player.unlocked[item.weaponId] = true;
+        player.ammoReserve += 10;
+        item.count -= 1;
         window.retroSFX.pickup();
-        if (wasLocked) {
-          switchWeapon(idx);
-          showBanner(`NOVO ORUŽJE: ${WEAPON_DEFS[idx].name.toUpperCase()}`, true);
-        } else {
-          addFloatText(player.x, player.y - 96, '+24 Metaka', '#e0bf52');
-        }
+        switchWeapon(wIdx);
         renderHotbar();
+        setInvMessage(`Opremljeno oružje: ${wDef.name} (+10 metaka)!`);
+      } else {
+        player.ammoReserve += 12;
+        item.count -= 1;
+        window.retroSFX.reload();
+        setInvMessage(`Već posjeduješ ${wDef.name} — izvađeno +12 metaka!`);
       }
     }
+
+    if (item.count <= 0) {
+      player.inventory.splice(index, 1);
+      if (selectedInvIndex === index) selectedInvIndex = -1;
+      else if (selectedInvIndex > index) selectedInvIndex--;
+    }
     updateHUD();
+    renderInventory();
+  }
+
+  function renderPlayerPaperDoll() {
+    const c = el.invPlayerCanvas;
+    if (!c || !player || !window.PIXEL_SPRITES) return;
+    const pctx = c.getContext('2d');
+    const S = window.PIXEL_SPRITES;
+    pctx.clearRect(0, 0, c.width, c.height);
+    pctx.imageSmoothingEnabled = false;
+
+    // Ground shadow under survivor feet
+    pctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    pctx.beginPath();
+    pctx.ellipse(c.width / 2, c.height - 14, 34, 10, 0, 0, Math.PI * 2);
+    pctx.fill();
+
+    // Draw crisp 4x scaled survivor (24x32 -> 96x128) centered in paper-doll box
+    const drawW = 96;
+    const drawH = 128;
+    const dx = Math.floor((c.width - drawW) / 2);
+    const dy = Math.floor((c.height - drawH) / 2) - 2;
+    const skinFrames = getSelectedPlayerFrames();
+    pctx.drawImage(skinFrames[0], dx, dy, drawW, drawH);
+    if (player.vest > 0) {
+      pctx.drawImage(S.PLAYER_VEST_FRAMES[0], dx, dy, drawW, drawH);
+    }
+    if (player.helmet > 0) {
+      pctx.drawImage(S.PLAYER_HELMET_FRAMES[0], dx, dy, drawW, drawH);
+    }
+  }
+
+  function clearDropHighlights() {
+    const zones = [el.equipHelmetSlot, el.equipVestSlot, el.dollHeadZone, el.dollBodyZone];
+    for (const z of zones) {
+      if (!z) continue;
+      z.classList.remove('drop-target', 'drop-over');
+    }
+  }
+
+  function highlightValidDropZones(item) {
+    clearDropHighlights();
+    if (!item) return;
+    if (item.kind === 'helmet') {
+      el.equipHelmetSlot.classList.add('drop-target');
+      el.dollHeadZone.classList.add('drop-target');
+    } else if (item.kind === 'vest') {
+      el.equipVestSlot.classList.add('drop-target');
+      el.dollBodyZone.classList.add('drop-target');
+    } else if (item.kind === 'medkit' || item.kind === 'food' || item.kind === 'water') {
+      el.dollBodyZone.classList.add('drop-target');
+    }
+  }
+
+  function getItemActionMeta(item) {
+    if (item.kind === 'medkit') {
+      return { desc: `Obnavlja +${item.amount} zdravlja. Povuci na lika ili klikni.`, primaryLabel: 'IZLIJEČI SE', showAllBtn: false };
+    }
+    if (item.kind === 'vest') {
+      return { desc: 'Pancirni prsluk (+35 oklopa). Povuci na tijelo lika ili u slot.', primaryLabel: 'OBUCI PRSLUK', showAllBtn: false };
+    }
+    if (item.kind === 'helmet') {
+      return { desc: 'Taktička kaciga (+25 oklopa). Povuci na glavu lika ili u slot.', primaryLabel: 'STAVI KACIGU', showAllBtn: false };
+    }
+    if (item.kind === 'ammo') {
+      return { desc: 'Prebaci metke u aktivnu rezervu za punjenje [R].', primaryLabel: `UZMI +${Math.min(15, item.count)}`, showAllBtn: item.count > 15 };
+    }
+    if (item.kind === 'wood') {
+      return { desc: 'Prebaci drvo na pojas za barikadiranje vrata [F].', primaryLabel: `UZMI +${Math.min(3, item.count)}`, showAllBtn: item.count > 3 };
+    }
+    if (item.kind === 'grenade') {
+      return { desc: 'Stavi granatu na pojas za bacanje [G].', primaryLabel: 'OPREMI +1', showAllBtn: item.count > 1 };
+    }
+    if (item.kind === 'food') {
+      return { desc: 'Obnavlja +40 hrane i +6 HP. Povuci na lika ili klikni.', primaryLabel: 'POJEDI', showAllBtn: false };
+    }
+    if (item.kind === 'water') {
+      return { desc: 'Obnavlja +45 vode. Povuci na lika ili klikni.', primaryLabel: 'POPIJ', showAllBtn: false };
+    }
+    if (item.kind === 'scrap') {
+      return { desc: 'Metalni otpad za craftanje pušaka, metaka i oklopa.', primaryLabel: 'OTVORI CRAFTING', showAllBtn: false };
+    }
+    if (item.kind === 'herb') {
+      return { desc: 'Ljekovito bilje za craftanje medkita i oklopa.', primaryLabel: 'OTVORI CRAFTING', showAllBtn: false };
+    }
+    if (item.kind === 'gunpowder') {
+      return { desc: 'Rijetki barut za craftanje pušaka, metaka i granata.', primaryLabel: 'OTVORI CRAFTING', showAllBtn: false };
+    }
+    if (item.kind === 'gunParts') {
+      return { desc: 'Rijetki dijelovi oružja iz policijskih postaja i oružarnica.', primaryLabel: 'OTVORI CRAFTING', showAllBtn: false };
+    }
+    if (item.kind === 'wallKit' || item.kind === 'doorKit' || item.kind === 'floorKit' || item.kind === 'trapKit') {
+      return { desc: 'Dio za gradnju tvoje kuće ili obrane. Klikni za postavljanje!', primaryLabel: 'POSTAVI NA MAPU', showAllBtn: false };
+    }
+    if (item.kind === 'mapItem') {
+      return { desc: 'Otključava gornji desni radar i veliku mapu [M] s oznakom smjera.', primaryLabel: 'AKTIVIRAJ MAPU', showAllBtn: false };
+    }
+    if (item.kind === 'weapon') {
+      const alreadyUnlocked = Boolean(player.unlocked[item.weaponId]);
+      return {
+        desc: alreadyUnlocked ? 'Već otključano — rastavi za +12 metaka.' : 'Otključaj i opremi u hotbar (+10 metaka).',
+        primaryLabel: alreadyUnlocked ? 'RASTAVI (+12)' : 'OPREMI ORUŽJE',
+        showAllBtn: false
+      };
+    }
+    return { desc: '', primaryLabel: 'KORISTI', showAllBtn: false };
+  }
+
+  function renderSelectedItemPanel() {
+    if (!el.invSelectedPanel) return;
+    const item = selectedInvIndex >= 0 ? player.inventory[selectedInvIndex] : null;
+    if (!item) {
+      el.invSelectedPanel.innerHTML = '<div class="mc-selected-empty">Klikni na kocku ili povuci kacigu na glavu lika / prsluk na tijelo.</div>';
+      return;
+    }
+    const meta = getItemActionMeta(item);
+    const iconUrl = getItemIconUrl(item);
+    el.invSelectedPanel.innerHTML = `
+      <div>
+        <div class="mc-selected-head">
+          <img src="${iconUrl}" alt="${item.label}" />
+          <div>
+            <div class="mc-selected-title">${item.label}</div>
+            <div class="mc-selected-desc">${meta.desc}</div>
+          </div>
+        </div>
+      </div>
+      <div class="inv-item-actions">
+        <button class="inv-use-btn" data-action="use">${meta.primaryLabel}</button>
+        ${meta.showAllBtn ? '<button class="inv-use-btn secondary" data-action="all">SVE</button>' : ''}
+      </div>
+    `;
+    el.invSelectedPanel.querySelector('[data-action="use"]').addEventListener('click', () => useInventoryItem(selectedInvIndex, false));
+    const allBtn = el.invSelectedPanel.querySelector('[data-action="all"]');
+    if (allBtn) allBtn.addEventListener('click', () => useInventoryItem(selectedInvIndex, true));
+  }
+
+  function renderInventory() {
+    if (!player || !el.inventoryGrid) return;
+    const totalArmor = Math.ceil(player.vest + player.helmet);
+    const maxArmor = player.maxVest + player.maxHelmet;
+
+    // 1. Update live Minecraft-style character paper-doll & armor slots!
+    renderPlayerPaperDoll();
+
+    const helmetUrl = getItemIconUrl({ kind: 'helmet' });
+    const vestUrl = getItemIconUrl({ kind: 'vest' });
+    if (player.helmet > 0) {
+      el.equipHelmetContent.innerHTML = `<img class="mc-slot-img" src="${helmetUrl}" alt="Kaciga" />`;
+      el.equipHelmetDur.classList.remove('hidden');
+      el.equipHelmetDurFill.style.width = `${Math.max(4, (player.helmet / player.maxHelmet) * 100)}%`;
+    } else {
+      el.equipHelmetContent.innerHTML = `<img class="mc-slot-img ghost" src="${helmetUrl}" alt="Kaciga" />`;
+      el.equipHelmetDur.classList.add('hidden');
+    }
+
+    if (player.vest > 0) {
+      el.equipVestContent.innerHTML = `<img class="mc-slot-img" src="${vestUrl}" alt="Prsluk" />`;
+      el.equipVestDur.classList.remove('hidden');
+      el.equipVestDurFill.style.width = `${Math.max(4, (player.vest / player.maxVest) * 100)}%`;
+    } else {
+      el.equipVestContent.innerHTML = `<img class="mc-slot-img ghost" src="${vestUrl}" alt="Prsluk" />`;
+      el.equipVestDur.classList.add('hidden');
+    }
+
+    // 2. Live stats chips
+    el.invStatsBar.innerHTML = `
+      <span class="inv-stat-chip">HP: <strong>${Math.ceil(player.hp)}/${player.maxHp}</strong></span>
+      <span class="inv-stat-chip">OKLOP: <strong>${totalArmor}/${maxArmor}</strong></span>
+      <span class="inv-stat-chip">METCI: <strong>${player.ammoReserve}</strong></span>
+      <span class="inv-stat-chip">DRVO / GR: <strong>${player.wood} / ${player.grenades}</strong></span>
+    `;
+
+    if (selectedInvIndex >= player.inventory.length) selectedInvIndex = -1;
+    renderSelectedItemPanel();
+
+    // 3. Render 24 Minecraft-style square slots (8 x 3) with crisp pixel images!
+    const TOTAL_SLOTS = 24;
+    el.inventoryGrid.innerHTML = '';
+
+    for (let s = 0; s < TOTAL_SLOTS; s++) {
+      const slot = document.createElement('div');
+      slot.className = 'mc-slot' + (s === selectedInvIndex ? ' selected' : '');
+
+      const item = player.inventory[s];
+      if (item) {
+        const iconUrl = getItemIconUrl(item);
+        const countStr =
+          item.kind === 'ammo' ||
+          item.kind === 'wood' ||
+          item.kind === 'scrap' ||
+          item.kind === 'herb' ||
+          item.kind === 'gunpowder' ||
+          item.kind === 'gunParts'
+            ? `${item.count}`
+            : item.count > 1
+            ? `${item.count}`
+            : '';
+        slot.title = `${item.label} — klikni za odabir, dvoklik za korištenje ili povuci na lika`;
+        slot.draggable = true;
+        slot.innerHTML = `
+          <img class="mc-slot-img" src="${iconUrl}" alt="${item.label}" />
+          ${countStr ? `<span class="mc-slot-count">${countStr}</span>` : ''}
+        `;
+
+        slot.addEventListener('click', () => {
+          selectedInvIndex = s;
+          renderInventory();
+        });
+
+        slot.addEventListener('dblclick', () => {
+          useInventoryItem(s, false);
+        });
+
+        slot.addEventListener('dragstart', (ev) => {
+          draggedInvIndex = s;
+          selectedInvIndex = s;
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/plain', String(s));
+          const imgEl = slot.querySelector('img');
+          if (imgEl && ev.dataTransfer.setDragImage) {
+            ev.dataTransfer.setDragImage(imgEl, 23, 23);
+          }
+          highlightValidDropZones(item);
+        });
+
+        slot.addEventListener('dragend', () => {
+          draggedInvIndex = -1;
+          clearDropHighlights();
+        });
+      }
+
+      el.inventoryGrid.appendChild(slot);
+    }
+  }
+
+  function setupInventoryDropZones() {
+    const bindZone = (zoneEl, zoneType) => {
+      if (!zoneEl) return;
+      zoneEl.addEventListener('dragover', (ev) => {
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = 'move';
+        zoneEl.classList.add('drop-over');
+      });
+      zoneEl.addEventListener('dragleave', () => {
+        zoneEl.classList.remove('drop-over');
+      });
+      zoneEl.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        clearDropHighlights();
+        const idx = draggedInvIndex >= 0 ? draggedInvIndex : parseInt(ev.dataTransfer.getData('text/plain'), 10);
+        draggedInvIndex = -1;
+        if (Number.isNaN(idx) || idx < 0 || !player || !player.inventory[idx]) return;
+        const item = player.inventory[idx];
+
+        if (zoneType === 'helmet') {
+          if (item.kind === 'helmet') useInventoryItem(idx, false);
+          else if (item.kind === 'medkit') useInventoryItem(idx, false);
+          else setInvMessage('Na glavu lika možeš povući taktičku kacigu!', true);
+        } else if (zoneType === 'vest') {
+          if (item.kind === 'vest') useInventoryItem(idx, false);
+          else setInvMessage('U ovaj slot možeš povući pancirni prsluk!', true);
+        } else if (zoneType === 'body') {
+          if (item.kind === 'vest' || item.kind === 'medkit' || item.kind === 'helmet' || item.kind === 'food' || item.kind === 'water') {
+            useInventoryItem(idx, false);
+          } else {
+            setInvMessage('Na lika možeš povući kacigu, prsluk, medkit, hranu ili vodu!', true);
+          }
+        }
+      });
+    };
+
+    bindZone(el.equipHelmetSlot, 'helmet');
+    bindZone(el.dollHeadZone, 'helmet');
+    bindZone(el.equipVestSlot, 'vest');
+    bindZone(el.dollBodyZone, 'body');
+  }
+
+  function setCraftMessage(text, isWarn = false) {
+    if (!el.craftMsg) return;
+    el.craftMsg.textContent = text;
+    el.craftMsg.classList.toggle('warn', isWarn);
+  }
+
+  function getResourceCount(kind) {
+    if (!player) return 0;
+    let total = 0;
+    for (const item of player.inventory) {
+      if (item.kind === kind) total += item.count;
+    }
+    if (kind === 'wood') total += player.wood;
+    return total;
+  }
+
+  function consumeResource(kind, needed) {
+    let rem = needed;
+    for (let i = player.inventory.length - 1; i >= 0 && rem > 0; i--) {
+      const item = player.inventory[i];
+      if (item.kind !== kind) continue;
+      const take = Math.min(item.count, rem);
+      item.count -= take;
+      rem -= take;
+      if (item.count <= 0) player.inventory.splice(i, 1);
+    }
+    if (rem > 0 && kind === 'wood') {
+      const take = Math.min(player.wood, rem);
+      player.wood -= take;
+      rem -= take;
+    }
+  }
+
+  function craftRecipe(recipe) {
+    for (const [k, need] of Object.entries(recipe.cost)) {
+      if (getResourceCount(k) < need) {
+        setCraftMessage('Nemaš dovoljno materijala za ovaj recept!', true);
+        return;
+      }
+    }
+    for (const [k, need] of Object.entries(recipe.cost)) {
+      consumeResource(k, need);
+    }
+    addToInventory(recipe.out);
+    window.retroSFX.barricade();
+    setCraftMessage(`Izrađeno: ${recipe.name} — dodano u Ruksak!`);
+    updateHUD();
+    renderCrafting();
+    renderInventory();
+  }
+
+  function renderCrafting() {
+    if (!player || !el.craftingGrid) return;
+    const resList = [
+      { kind: 'wood', name: 'Drvo' },
+      { kind: 'scrap', name: 'Metal' },
+      { kind: 'gunpowder', name: 'Barut' },
+      { kind: 'gunParts', name: 'Dijelovi' },
+      { kind: 'herb', name: 'Bilje' }
+    ];
+    el.craftResourcesBar.innerHTML = resList
+      .map((r) => `<span class="craft-res-chip"><img src="${getItemIconUrl({ kind: r.kind })}" alt="${r.name}" />${r.name}: <strong>${getResourceCount(r.kind)}</strong></span>`)
+      .join('');
+
+    const resNames = { wood: 'Drvo', scrap: 'Metal', herb: 'Bilje', gunpowder: 'Barut', gunParts: 'Dijelovi' };
+    el.craftingGrid.innerHTML = '';
+
+    for (const recipe of CRAFT_RECIPES) {
+      let canCraft = true;
+      const reqHtml = Object.entries(recipe.cost)
+        .map(([k, need]) => {
+          const have = getResourceCount(k);
+          if (have < need) canCraft = false;
+          return `<span class="craft-req ${have >= need ? 'ok' : 'missing'}">${resNames[k] || k} ${have}/${need}</span>`;
+        })
+        .join('');
+
+      const card = document.createElement('div');
+      card.className = 'craft-card' + (canCraft ? ' can-craft' : '');
+      const iconUrl = getItemIconUrl(recipe.out);
+      card.innerHTML = `
+        <div class="craft-card-left">
+          <div class="craft-icon-box"><img src="${iconUrl}" alt="${recipe.name}" /></div>
+          <div>
+            <div class="craft-name">${recipe.name}</div>
+            <div class="craft-reqs">${reqHtml}</div>
+          </div>
+        </div>
+        <button class="craft-btn" type="button" ${canCraft ? '' : 'disabled'}>CRAFTAJ</button>
+      `;
+      card.querySelector('.craft-btn').addEventListener('click', () => craftRecipe(recipe));
+      el.craftingGrid.appendChild(card);
+    }
+  }
+
+  function setInventoryTab(tab) {
+    activeInvTab = tab;
+    if (el.tabBackpack) el.tabBackpack.classList.toggle('active', tab === 'backpack');
+    if (el.tabCrafting) el.tabCrafting.classList.toggle('active', tab === 'crafting');
+    if (el.backpackView) el.backpackView.classList.toggle('hidden', tab !== 'backpack');
+    if (el.craftingView) el.craftingView.classList.toggle('hidden', tab !== 'crafting');
+    if (tab === 'crafting') renderCrafting();
+    else renderInventory();
+  }
+
+  function enterBuildMode(kitKind) {
+    buildMode = kitKind;
+    setInventoryOpen(false);
+    const names = { wallKit: 'DRVENI ZID', doorKit: 'DRVENA VRATA', floorKit: 'DRVENI POD', trapKit: 'ZAMKA SA ŠILJCIMA' };
+    if (el.buildBanner) {
+      el.buildBanner.textContent = `GRADNJA: ${names[kitKind] || kitKind} • [LIJEVI KLIK] Postavi • [DESNI KLIK / ESC] Odustani`;
+      el.buildBanner.classList.remove('hidden');
+    }
+  }
+
+  function exitBuildMode() {
+    buildMode = null;
+    if (el.buildBanner) el.buildBanner.classList.add('hidden');
+  }
+
+  function getBuildTargetTile() {
+    const zoom = getViewZoom();
+    const wx = camera.x + mouse.x / zoom;
+    const wy = camera.y + mouse.y / zoom;
+    const ts = world.TILE_SIZE;
+    const tx = Math.floor(wx / ts);
+    const ty = Math.floor(wy / ts);
+    const cx = (tx + 0.5) * ts;
+    const cy = (ty + 0.5) * ts;
+    const dist = Math.hypot(cx - player.x, cy - player.y);
+    const ptx = Math.floor(player.x / ts);
+    const pty = Math.floor(player.y / ts);
+    const curTile = world.getTile(tx, ty);
+    let valid = dist <= 260 && curTile !== world.T.WATER;
+    if (buildMode === 'wallKit' || buildMode === 'doorKit') {
+      if (tx === ptx && ty === pty) valid = false;
+      if (world.isTileBlocked(tx, ty, false)) valid = false;
+    } else if (buildMode === 'trapKit') {
+      if (world.isTileBlocked(tx, ty, false)) valid = false;
+      if (spikeTraps.some((tr) => tr.tx === tx && tr.ty === ty)) valid = false;
+    }
+    return { tx, ty, cx, cy, valid };
+  }
+
+  function tryPlaceBuildAtMouse() {
+    if (!buildMode || !player) return;
+    const invIdx = player.inventory.findIndex((i) => i.kind === buildMode && i.count > 0);
+    if (invIdx < 0) {
+      exitBuildMode();
+      return;
+    }
+    const target = getBuildTargetTile();
+    if (!target.valid) {
+      addFloatText(target.cx, target.cy - 20, 'NE MOŽE OVDJE!', '#ff7070');
+      return;
+    }
+
+    if (buildMode === 'wallKit') {
+      world.setTileWorld(target.tx, target.ty, world.T.WALL_LOG, 0);
+      mpSend({ type: 'build', tx: target.tx, ty: target.ty, tile: world.T.WALL_LOG, isDoor: false });
+    } else if (buildMode === 'floorKit') {
+      world.setTileWorld(target.tx, target.ty, world.T.FLOOR_WOOD, 0);
+      mpSend({ type: 'build', tx: target.tx, ty: target.ty, tile: world.T.FLOOR_WOOD, isDoor: false });
+    } else if (buildMode === 'doorKit') {
+      world.addDoorWorld(target.tx, target.ty);
+      mpSend({ type: 'build', tx: target.tx, ty: target.ty, tile: world.T.FLOOR_WOOD, isDoor: true });
+    } else if (buildMode === 'trapKit') {
+      spikeTraps.push({ tx: target.tx, ty: target.ty, x: target.cx, y: target.cy, hp: 90, cd: 0 });
+    }
+
+    player.inventory[invIdx].count -= 1;
+    const left = player.inventory[invIdx].count;
+    if (left <= 0) player.inventory.splice(invIdx, 1);
+    window.retroSFX.barricade();
+    spawnParticles(target.cx, target.cy, '#a67443', 10, 160, 6);
+    updateHUD();
+    if (left <= 0) exitBuildMode();
+  }
+
+  function setInventoryOpen(open) {
+    if (!running || gameOver) return;
+    inventoryOpen = open;
+    if (inventoryOpen) {
+      exitBuildMode();
+      mouse.down = false;
+      mouse.justPressed = false;
+      selectedInvIndex = player.inventory.length > 0 ? 0 : -1;
+      setInvMessage('Povuci kacigu na glavu, prsluk/hranu/vodu na lika ili otvori CRAFTING.');
+      setInventoryTab(activeInvTab);
+    } else {
+      clearDropHighlights();
+    }
+    el.inventoryOverlay.classList.toggle('hidden', !inventoryOpen);
+    updateCursorVisibility();
+  }
+
+  function updateCursorVisibility() {
+    const hide = Boolean(running && !paused && !inventoryOpen && !bigMapOpen && !gameOver);
+    canvas.classList.toggle('hide-cursor', hide);
+  }
+
+  function renderBigMap() {
+    if (!el.bigMapCanvas || !world || !player) return;
+    const bm = el.bigMapCanvas;
+    const bctx = bm.getContext('2d');
+    const mw = bm.width;
+    const mh = bm.height;
+    const ts = world.TILE_SIZE;
+    const T = world.T;
+
+    const tilesX = 144;
+    const tilesY = 110;
+    const cellW = mw / tilesX;
+    const cellH = mh / tilesY;
+
+    const ptx = player.x / ts;
+    const pty = player.y / ts;
+    const startTx = Math.floor(ptx - tilesX / 2);
+    const startTy = Math.floor(pty - tilesY / 2);
+    bigMapOrigin = { startTx, startTy, cellW, cellH };
+
+    bctx.fillStyle = '#203320';
+    bctx.fillRect(0, 0, mw, mh);
+
+    for (let dy = 0; dy <= tilesY; dy++) {
+      for (let dx = 0; dx <= tilesX; dx++) {
+        const tx = startTx + dx;
+        const ty = startTy + dy;
+        const t = world.getTile(tx, ty);
+        let col = null;
+        if (t === T.GRASS_DARK) col = '#172919';
+        else if (t === T.ROAD || t === T.ROAD_H || t === T.ROAD_V) col = '#3c424f';
+        else if (t === T.SIDEWALK) col = '#5a606e';
+        else if (t === T.COBBLE || t === T.STEPPING) col = '#7a6f5e';
+        else if (t === T.WATER) col = '#2a6275';
+        else if (t === T.GARDEN) col = '#543c2c';
+        else if (t === T.WALL_LOG || t === T.FLOOR_WOOD) col = '#7a5432';
+        if (col) {
+          bctx.fillStyle = col;
+          bctx.fillRect(Math.floor(dx * cellW), Math.floor(dy * cellH), Math.ceil(cellW), Math.ceil(cellH));
+        }
+      }
+    }
+
+    const mapChunks = world.getActiveChunks(player.x, player.y, 4);
+    for (const chunk of mapChunks) {
+      for (const b of chunk.buildings) {
+        const bx = (b.x - startTx) * cellW;
+        const by = (b.y - startTy) * cellH;
+        if (bx + b.w * cellW < 0 || bx > mw || by + b.h * cellH < 0 || by > mh) continue;
+        bctx.fillStyle = b.roofAccent;
+        bctx.fillRect(bx, by, b.w * cellW, b.h * cellH);
+        bctx.strokeStyle = '#0c0e12';
+        bctx.lineWidth = 1;
+        bctx.strokeRect(bx, by, b.w * cellW, b.h * cellH);
+      }
+    }
+
+    // Draw Waypoint Pin if set!
+    if (waypoint) {
+      const wx = (waypoint.x / ts - startTx) * cellW;
+      const wy = (waypoint.y / ts - startTy) * cellH;
+      bctx.strokeStyle = '#ffd452';
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      bctx.arc(wx, wy, 9, 0, Math.PI * 2);
+      bctx.stroke();
+      bctx.fillStyle = '#ff3b3b';
+      bctx.beginPath();
+      bctx.arc(wx, wy, 5, 0, Math.PI * 2);
+      bctx.fill();
+      bctx.fillStyle = '#fff';
+      bctx.fillRect(wx - 1, wy - 1, 2, 2);
+    }
+
+    // Draw Player marker
+    const pcx = (ptx - startTx) * cellW;
+    const pcy = (pty - startTy) * cellH;
+    bctx.fillStyle = '#ffffff';
+    bctx.fillRect(pcx - 4, pcy - 4, 8, 8);
+    bctx.fillStyle = '#5cc8ff';
+    bctx.fillRect(pcx - 3, pcy - 3, 6, 6);
+  }
+
+  function setBigMapOpen(open) {
+    if (!running || gameOver) return;
+    if (open && !player.hasMap) {
+      addFloatText(player.x, player.y - 96, 'CRAFTAJ MAPU NA [TAB]!', '#ffd452');
+      return;
+    }
+    bigMapOpen = open;
+    if (bigMapOpen) {
+      if (inventoryOpen) setInventoryOpen(false);
+      exitBuildMode();
+      mouse.down = false;
+      mouse.justPressed = false;
+      renderBigMap();
+    }
+    if (el.bigMapOverlay) el.bigMapOverlay.classList.toggle('hidden', !bigMapOpen);
+    updateCursorVisibility();
+  }
+
+  function getNearestDoor(maxDist = 128) {
+    const ts = world.TILE_SIZE;
+    let best = null;
+    let bestDist = maxDist;
+    for (const chunk of activeChunks) {
+      for (const door of chunk.doors) {
+        const dx = (door.tx + 0.5) * ts;
+        const dy = (door.ty + 0.5) * ts;
+        const d = Math.hypot(dx - player.x, dy - player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = door;
+        }
+      }
+    }
+    return best;
   }
 
   function getNearestInteractable() {
     const ts = world.TILE_SIZE;
-    let best = null;
-    let bestDist = 128;
+    let bestCrate = null;
+    let bestCrateDist = 128;
+    let bestDoor = null;
+    let bestDoorDist = 128;
 
     for (const chunk of activeChunks) {
       for (const c of chunk.crates) {
         if (c.opened) continue;
         const d = Math.hypot(c.x - player.x, c.y - player.y);
-        if (d < bestDist && hasLineOfSight(player.x, player.y, c.x, c.y)) {
-          bestDist = d;
-          best = { kind: 'crate', obj: c };
+        if (d < bestCrateDist && hasLineOfSight(player.x, player.y, c.x, c.y)) {
+          bestCrateDist = d;
+          bestCrate = c;
         }
       }
       for (const door of chunk.doors) {
         const dx = (door.tx + 0.5) * ts;
         const dy = (door.ty + 0.5) * ts;
         const d = Math.hypot(dx - player.x, dy - player.y);
-        if (d < bestDist) { bestDist = d; best = { kind: 'door', obj: door }; }
+        if (d < bestDoorDist) {
+          bestDoorDist = d;
+          bestDoor = door;
+        }
       }
     }
-    return best;
+
+    // Prioritize reachable crates over open doors so pressing E near an entrance opens the crate instead of shutting the door
+    if (bestCrate && (!bestDoor || bestDoor.open || bestCrateDist <= bestDoorDist)) {
+      return { kind: 'crate', obj: bestCrate };
+    }
+    if (bestDoor) {
+      return { kind: 'door', obj: bestDoor };
+    }
+    if (world.hasWaterAdjacent && world.hasWaterAdjacent(player.x, player.y)) {
+      return { kind: 'pond', obj: null };
+    }
+    return null;
+  }
+
+  function overlapsDoorTile(ent, door, ts) {
+    const minTx = Math.floor((ent.x - ent.radius) / ts);
+    const maxTx = Math.floor((ent.x + ent.radius) / ts);
+    const minTy = Math.floor((ent.y - ent.radius) / ts);
+    const maxTy = Math.floor((ent.y + ent.radius) / ts);
+    return door.tx >= minTx && door.tx <= maxTx && door.ty >= minTy && door.ty <= maxTy;
+  }
+
+  function nudgeEntityOutOfDoor(ent, door, ts, isZombie = false) {
+    if (!overlapsDoorTile(ent, door, ts)) return true;
+
+    const dcx = (door.tx + 0.5) * ts;
+    const dcy = (door.ty + 0.5) * ts;
+    const pad = ent.radius + 3;
+
+    // Detect whether the door sits in a horizontal wall (north/south) or vertical wall (west/east)
+    const isHorizWall =
+      world.isProjectileBlocked(door.tx - 1, door.ty) ||
+      world.isProjectileBlocked(door.tx + 1, door.ty);
+
+    const candidates = [];
+    if (isHorizWall) {
+      const northY = door.ty * ts - pad;
+      const southY = (door.ty + 1) * ts + pad;
+      const preferNorth = ent.y <= dcy;
+      const firstY = preferNorth ? northY : southY;
+      const secondY = preferNorth ? southY : northY;
+      candidates.push(
+        { x: ent.x, y: firstY },
+        { x: dcx, y: firstY },
+        { x: ent.x, y: secondY },
+        { x: dcx, y: secondY }
+      );
+    } else {
+      const westX = door.tx * ts - pad;
+      const eastX = (door.tx + 1) * ts + pad;
+      const preferWest = ent.x <= dcx;
+      const firstX = preferWest ? westX : eastX;
+      const secondX = preferWest ? eastX : westX;
+      candidates.push(
+        { x: firstX, y: ent.y },
+        { x: firstX, y: dcy },
+        { x: secondX, y: ent.y },
+        { x: secondX, y: dcy }
+      );
+    }
+
+    for (const pos of candidates) {
+      if (!world.isCircleBlocked(pos.x, pos.y, ent.radius, isZombie)) {
+        ent.x = pos.x;
+        ent.y = pos.y;
+        return true;
+      }
+    }
+    return false;
   }
 
   function handleInteract() {
     const target = getNearestInteractable();
     if (!target) return;
+
+    if (target.kind === 'pond') {
+      if (player.thirst >= 99) {
+        addFloatText(player.x, player.y - 96, 'NISI ŽEDAN!', '#7ec8f2');
+        return;
+      }
+      player.thirst = Math.min(100, player.thirst + 45);
+      window.retroSFX.heal();
+      addFloatText(player.x, player.y - 96, '+45 VODA (JEZERO)', '#5cc8ff');
+      updateHUD();
+      return;
+    }
 
     if (target.kind === 'crate') {
       target.obj.opened = true;
@@ -1066,18 +2495,26 @@
         d.open = true;
         window.retroSFX.door();
         addFloatText(dcx, dcy - 34, 'BARIKADA UKLONJENA', '#e0bf52');
+      } else if (d.open) {
+        d.open = false;
+        if (!nudgeEntityOutOfDoor(player, d, ts, false)) {
+          d.open = true;
+          addFloatText(dcx, dcy - 34, 'ODMAKNI SE OD VRATA!', '#e0bf52');
+          return;
+        }
+        for (const z of zombies) nudgeEntityOutOfDoor(z, d, ts, true);
+        d.lockHp = 30;
+        window.retroSFX.door();
       } else {
-        d.open = !d.open;
-        if (!d.open) d.lockHp = 30;
+        d.open = true;
         window.retroSFX.door();
       }
     }
   }
 
   function handleBarricade() {
-    const target = getNearestInteractable();
-    if (!target || target.kind !== 'door') return;
-    const d = target.obj;
+    const d = getNearestDoor();
+    if (!d) return;
     const ts = world.TILE_SIZE;
     const dcx = (d.tx + 0.5) * ts;
     const dcy = (d.ty + 0.5) * ts;
@@ -1087,9 +2524,18 @@
       return;
     }
     if (d.barricadeHp >= d.maxBarricadeHp) return;
-    player.wood--;
+    const prevOpen = d.open;
+    const prevHp = d.barricadeHp;
     d.open = false;
     d.barricadeHp = d.maxBarricadeHp;
+    if (!nudgeEntityOutOfDoor(player, d, ts, false)) {
+      d.open = prevOpen;
+      d.barricadeHp = prevHp;
+      addFloatText(dcx, dcy - 34, 'ODMAKNI SE OD VRATA!', '#e0bf52');
+      return;
+    }
+    for (const z of zombies) nudgeEntityOutOfDoor(z, d, ts, true);
+    player.wood--;
     window.retroSFX.barricade();
     spawnParticles(dcx, dcy - 16, '#997142', 12, 180, 7);
     addFloatText(dcx, dcy - 36, 'BARIKADIRANO', '#e0bf52');
@@ -1160,8 +2606,27 @@
 
       if (player.moving) {
         moveWithCollision(player, mx * spd * dt, my * spd * dt, false);
-        player.walkAnim += dt * (sprinting ? 14 : 9);
+        player.walkAnim += dt * (sprinting ? 10 : 7);
       }
+
+      // Hunger & Thirst survival drain (eat food & drink water from TAB inventory or ponds!)
+      player.hunger = Math.max(0, player.hunger - (sprinting ? 0.56 : 0.34) * dt);
+      player.thirst = Math.max(0, player.thirst - (sprinting ? 0.70 : 0.45) * dt);
+      if (player.hunger <= 0 || player.thirst <= 0) {
+        const drainHp = (player.hunger <= 0 ? 1.8 : 0) + (player.thirst <= 0 ? 2.0 : 0);
+        player.hp = Math.max(0, player.hp - drainHp * dt);
+        if (player.hp <= 0) {
+          triggerGameOver();
+          return;
+        }
+      }
+    }
+
+    // Check arrival at pinned map Waypoint
+    if (waypoint && Math.hypot(waypoint.x - player.x, waypoint.y - player.y) < 92) {
+      waypoint = null;
+      window.retroSFX.dayChime();
+      addFloatText(player.x, player.y - 102, 'STIGAO SI NA CILJ!', '#7ee787');
     }
 
     const zoom = getViewZoom();
@@ -1190,7 +2655,7 @@
     }
 
     const activeW = getActiveWeapon();
-    if (mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) {
+    if (!buildMode && mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) {
       fireWeapon();
     }
     mouse.justPressed = false;
@@ -1311,6 +2776,38 @@
       }
     }
 
+    // Refresh BFS door-hunting flow field around player so zombies route around player-built walls straight to doors!
+    const ptxNow = Math.floor(player.x / ts);
+    const ptyNow = Math.floor(player.y / ts);
+    zombieFlow.timer -= dt;
+    if (!zombieFlow.dist || zombieFlow.timer <= 0 || ptxNow !== zombieFlow.ptx || ptyNow !== zombieFlow.pty) {
+      rebuildZombieFlowField();
+    }
+
+    // Update player-built Spike Traps (damage & slow zombies stepping on them!)
+    for (let i = spikeTraps.length - 1; i >= 0; i--) {
+      const tr = spikeTraps[i];
+      if (tr.cd > 0) tr.cd -= dt;
+      for (let j = zombies.length - 1; j >= 0; j--) {
+        const z = zombies[j];
+        if (Math.hypot(z.x - tr.x, z.y - tr.y) < 34) {
+          z.vx *= 0.6;
+          z.vy *= 0.6;
+          if (tr.cd <= 0) {
+            tr.cd = 0.65;
+            tr.hp -= 12;
+            damageZombie(z, 22, 0, 0);
+            spawnParticles(tr.x, tr.y, '#9aa8bf', 5, 130, 4);
+            break;
+          }
+        }
+      }
+      if (tr.hp <= 0) {
+        spawnParticles(tr.x, tr.y, '#7a522e', 10, 150, 5);
+        spikeTraps.splice(i, 1);
+      }
+    }
+
     for (const z of zombies) {
       if (z.hurtFlash > 0) z.hurtFlash -= dt;
       if (z.attackCd > 0) z.attackCd -= dt;
@@ -1345,11 +2842,30 @@
       const dirX = ndx / ndist;
       const dirY = ndy / ndist;
 
-      // Actively smash the target door/barricade as soon as the zombie reaches it!
-      if (nav.door && (!nav.door.open || nav.door.barricadeHp > 0)) {
-        const doorDist = Math.hypot(nav.doorWp.cx - z.x, nav.doorWp.cy - z.y);
-        if (doorDist <= z.radius + ts * 0.8 && z.attackCd <= 0) {
-          bashDoor(z, nav.door, ts);
+      // Actively smash ANY closed/barricaded door within reach (pre-built OR player-built, even in crowds!)
+      if (z.attackCd <= 0 && !hasLineOfSight(z.x, z.y, player.x, player.y)) {
+        let bashed = false;
+        if (nav.door && (!nav.door.open || nav.door.barricadeHp > 0)) {
+          const doorDist = Math.hypot(nav.doorWp.cx - z.x, nav.doorWp.cy - z.y);
+          if (doorDist <= z.radius + ts * 0.95) {
+            bashDoor(z, nav.door, ts);
+            bashed = true;
+          }
+        }
+        if (!bashed) {
+          for (const chunk of activeChunks) {
+            if (bashed) break;
+            for (const door of chunk.doors) {
+              if (door.open && door.barricadeHp <= 0) continue;
+              const dcx = (door.tx + 0.5) * ts;
+              const dcy = (door.ty + 0.5) * ts;
+              if (Math.hypot(dcx - z.x, dcy - z.y) <= z.radius + ts * 0.95) {
+                bashDoor(z, door, ts);
+                bashed = true;
+                break;
+              }
+            }
+          }
         }
       }
 
@@ -1471,6 +2987,29 @@
     camera.y += (targetCamY - camera.y) * Math.min(1, dt * 8);
     camera.shake = Math.max(0, camera.shake - 45 * dt);
 
+    // Multiplayer state broadcast (25 Hz)
+    if (mp.conn && mp.conn.open) {
+      mp.sendTimer -= dt;
+      if (mp.sendTimer <= 0) {
+        mp.sendTimer = 0.04;
+        const aw = getActiveWeapon();
+        mpSend({
+          type: 'state',
+          x: player.x,
+          y: player.y,
+          angle: player.angle,
+          skinIdx: selectedSkinIdx,
+          weaponId: aw ? aw.id : 'pistol',
+          vest: player.vest,
+          helmet: player.helmet,
+          hp: player.hp,
+          moving: player.moving,
+          walkAnim: player.walkAnim,
+          name: mp.name
+        });
+      }
+    }
+
     updateHUD(currentBldg);
   }
 
@@ -1586,6 +3125,7 @@
     const startY = Math.floor(camY / ts) - 1;
     const endY = Math.ceil((camY + viewH) / ts) + 1;
     const waterFrame = Math.floor(animTime * 2) % 2;
+    const visibleWallLogs = [];
 
     for (let y = startY; y <= endY; y++) {
       for (let x = startX; x <= endX; x++) {
@@ -1654,6 +3194,10 @@
           ctx.drawImage(S.TILES.floorPolice, px, py, ts, ts);
         } else if (t === T.WALL_TIMBER) {
           ctx.drawImage(S.TILES.wallTimber, px, py, ts, ts);
+        } else if (t === T.WALL_LOG) {
+          // Ground base under 3D Y-sorted wooden wall + queue tall wall for 3/4 depth sorting!
+          ctx.drawImage(S.TILES.grass[0], px, py, ts, ts);
+          visibleWallLogs.push({ sortY: (y + 1) * ts - 2, type: 'wallLog', tx: x, ty: y });
         } else if (t === T.WALL_WINDOW) {
           ctx.drawImage(S.TILES.wallWindow, px, py, ts, ts);
         } else if (t === T.WALL_BRICK) {
@@ -1754,7 +3298,25 @@
     }
     ctx.globalAlpha = 1;
 
-    // 4. Y-Sorted 3/4 Entities & Props
+    // 4. Player-built Spike Traps + Build Mode Ghost Preview + Y-Sorted Entities
+    for (const tr of spikeTraps) {
+      if (tr.x < minVisX || tr.x > maxVisX || tr.y < minVisY || tr.y > maxVisY) continue;
+      ctx.drawImage(S.PICKUPS.trapKit, Math.round(tr.x - 24), Math.round(tr.y - 22), 48, 44);
+    }
+
+    if (buildMode && running && !paused && !inventoryOpen && !gameOver) {
+      const bt = getBuildTargetTile();
+      const bx = bt.tx * ts;
+      const by = bt.ty * ts;
+      ctx.save();
+      ctx.fillStyle = bt.valid ? 'rgba(92, 230, 126, 0.32)' : 'rgba(230, 72, 72, 0.32)';
+      ctx.fillRect(bx, by, ts, ts);
+      ctx.strokeStyle = bt.valid ? '#7ee787' : '#ff6b6b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx + 2, by + 2, ts - 4, ts - 4);
+      ctx.restore();
+    }
+
     const drawList = [];
 
     for (const chunk of activeChunks) {
@@ -1785,11 +3347,68 @@
       drawList.push({ sortY: z.y, type: 'zombie', obj: z });
     }
 
+    for (const wl of visibleWallLogs) {
+      drawList.push(wl);
+    }
+
     drawList.push({ sortY: player.y, type: 'player', obj: player });
+    if (mp.remote) {
+      drawList.push({ sortY: mp.remote.y, type: 'remotePlayer', obj: mp.remote });
+    }
     drawList.sort((a, b) => a.sortY - b.sortY);
 
     for (const item of drawList) {
-      if (item.type === 'prop') {
+      if (item.type === 'remotePlayer') {
+        const rp = item.obj;
+        const rSkins = S.PLAYER_SKINS || [];
+        const rFrames = (rSkins[rp.skinIdx] && rSkins[rp.skinIdx].frames) || S.PLAYER_FRAMES;
+        const rFrame = rp.moving ? Math.floor(rp.walkAnim) % rFrames.length : 0;
+        const rFaceLeft = Math.cos(rp.angle) < 0;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.44)';
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y + 3, 24, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(Math.round(rp.x), Math.round(rp.y));
+        if (rFaceLeft) ctx.scale(-1, 1);
+        ctx.drawImage(rFrames[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
+        if (rp.vest > 0) ctx.drawImage(S.PLAYER_VEST_FRAMES[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
+        if (rp.helmet > 0) ctx.drawImage(S.PLAYER_HELMET_FRAMES[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
+        ctx.restore();
+
+        const rHold = S.WEAPON_HOLD[rp.weaponId] || S.WEAPON_HOLD.pistol;
+        if (rHold) {
+          ctx.save();
+          ctx.translate(Math.round(rp.x), Math.round(rp.y - 38));
+          ctx.rotate(rp.angle);
+          if (rFaceLeft) ctx.scale(1, -1);
+          const hs = rHold.scale || 1;
+          ctx.drawImage(rHold.spr, -rHold.ax * hs, -rHold.ay * hs, rHold.spr.width * hs, rHold.spr.height * hs);
+          ctx.restore();
+        }
+
+        // Friend name tag & HP bar above head
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#07090d';
+        ctx.fillText(rp.name, Math.round(rp.x) + 1, Math.round(rp.y - CHAR_WORLD_H - 11));
+        ctx.fillStyle = '#7ee787';
+        ctx.fillText(rp.name, Math.round(rp.x), Math.round(rp.y - CHAR_WORLD_H - 12));
+        ctx.fillStyle = '#0d0f14';
+        ctx.fillRect(rp.x - 24, rp.y - CHAR_WORLD_H - 6, 48, 6);
+        ctx.fillStyle = '#5ce67e';
+        ctx.fillRect(rp.x - 23, rp.y - CHAR_WORLD_H - 5, 46 * Math.max(0, Math.min(1, rp.hp / 100)), 4);
+      } else if (item.type === 'wallLog') {
+        const px = item.tx * ts;
+        const py = item.ty * ts;
+        // Subtle ground shadow below the solid wooden block wall
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.fillRect(px, py + ts, ts, 8);
+        // Clean seamless 80x80 solid dark-oak wall block (no bright overhang!)
+        ctx.drawImage(S.TILES.wallLog3D, px, py, ts, ts);
+      } else if (item.type === 'prop') {
         const pr = item.obj;
         let spr = S.PROPS[pr.kind];
         if (pr.kind === 'car') spr = S.PROPS.cars[pr.variant % S.PROPS.cars.length];
@@ -1871,14 +3490,15 @@
         ctx.ellipse(player.x, player.y + 3, 24, 10, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const pFrame = player.moving ? Math.floor(player.walkAnim) % S.PLAYER_FRAMES.length : 0;
+        const skinFrames = getSelectedPlayerFrames();
+        const pFrame = player.moving ? Math.floor(player.walkAnim) % skinFrames.length : 0;
         const faceLeft = Math.cos(player.angle) < 0;
 
         // Draw survivor body + visibly equipped Kevlar Vest + Tactical Helmet!
         ctx.save();
         ctx.translate(Math.round(player.x), Math.round(player.y));
         if (faceLeft) ctx.scale(-1, 1);
-        ctx.drawImage(S.PLAYER_FRAMES[pFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
+        ctx.drawImage(skinFrames[pFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         if (player.vest > 0) {
           ctx.drawImage(S.PLAYER_VEST_FRAMES[pFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         }
@@ -2107,6 +3727,54 @@
     }
     ctx.globalAlpha = 1;
 
+    // Live Waypoint Ground Pin + Orbiting Direction Arrow around Player!
+    if (waypoint && player) {
+      const wdx = waypoint.x - player.x;
+      const wdy = waypoint.y - player.y;
+      const wdist = Math.hypot(wdx, wdy);
+      const wang = Math.atan2(wdy, wdx);
+      const pulse = 0.75 + 0.25 * Math.sin(animTime * 6);
+
+      // Draw pulsing X pin on ground at waypoint location
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 212, 82, ${pulse})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(waypoint.x, waypoint.y, 20 + Math.sin(animTime * 5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath();
+      ctx.arc(waypoint.x, waypoint.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Orbiting bright directional arrow around player pointing to the waypoint
+      if (wdist > 110) {
+        const ax = player.x + Math.cos(wang) * 76;
+        const ay = (player.y - 24) + Math.sin(wang) * 76;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(wang);
+        ctx.fillStyle = '#0a0c12';
+        ctx.beginPath();
+        ctx.moveTo(16, 0);
+        ctx.lineTo(-9, -11);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-9, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd452';
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-6, -7);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
 
     // 8. AMBIENT DRIFTING DUST MOTES / ASH EMBERS (screen space)
@@ -2126,29 +3794,30 @@
 
       lightCtx.globalCompositeOperation = 'source-over';
       lightCtx.clearRect(0, 0, lw, lh);
-      lightCtx.fillStyle = 'rgba(4, 7, 15, 0.86)';
+      // Pitch-black horror darkness — ONLY the flashlight beam & muzzle flashes illuminate the night!
+      lightCtx.fillStyle = 'rgba(2, 3, 6, 0.992)';
       lightCtx.fillRect(0, 0, lw, lh);
 
-      // Cut out directional weapon-mounted flashlight cone + soft personal aura + live gunshots/explosions!
+      // Cut out directional weapon-mounted flashlight cone + tiny close aura + live gunshots/explosions!
       lightCtx.globalCompositeOperation = 'destination-out';
 
-      // Close personal visibility aura
-      const auraR = 130 * zoom * sScale;
-      const auraG = lightCtx.createRadialGradient(pxL, pyL, 12 * zoom * sScale, pxL, pyL, auraR);
+      // Tiny personal aura so you can barely see your own survivor in the dark
+      const auraR = 68 * zoom * sScale;
+      const auraG = lightCtx.createRadialGradient(pxL, pyL, 8 * zoom * sScale, pxL, pyL, auraR);
       auraG.addColorStop(0, 'rgba(0,0,0,0.92)');
-      auraG.addColorStop(0.6, 'rgba(0,0,0,0.55)');
+      auraG.addColorStop(0.55, 'rgba(0,0,0,0.35)');
       auraG.addColorStop(1, 'rgba(0,0,0,0)');
       lightCtx.fillStyle = auraG;
       lightCtx.beginPath();
       lightCtx.arc(pxL, pyL, auraR, 0, Math.PI * 2);
       lightCtx.fill();
 
-      // Sharp tactical flashlight cone aimed along player.angle!
-      const beamLen = 580 * zoom * sScale;
-      const beamSpread = 0.42;
-      const beamG = lightCtx.createRadialGradient(pxL, pyL, 10 * zoom * sScale, pxL, pyL, beamLen);
-      beamG.addColorStop(0, 'rgba(0,0,0,0.98)');
-      beamG.addColorStop(0.55, 'rgba(0,0,0,0.82)');
+      // Sharp focused tactical flashlight cone aimed along player.angle!
+      const beamLen = 540 * zoom * sScale;
+      const beamSpread = 0.36;
+      const beamG = lightCtx.createRadialGradient(pxL, pyL, 8 * zoom * sScale, pxL, pyL, beamLen);
+      beamG.addColorStop(0, 'rgba(0,0,0,1.0)');
+      beamG.addColorStop(0.62, 'rgba(0,0,0,0.88)');
       beamG.addColorStop(1, 'rgba(0,0,0,0)');
       lightCtx.fillStyle = beamG;
       lightCtx.beginPath();
@@ -2179,7 +3848,7 @@
       // Subtle warm volumetric tint inside the tactical flashlight beam!
       const pxS = (player.x - camX) * zoom;
       const pyS = (player.y - 38 - camY) * zoom;
-      const volLen = 520 * zoom;
+      const volLen = 500 * zoom;
       const volG = ctx.createRadialGradient(pxS, pyS, 14 * zoom, pxS, pyS, volLen);
       volG.addColorStop(0, 'rgba(255, 240, 195, 0.14)');
       volG.addColorStop(0.5, 'rgba(220, 232, 255, 0.06)');
@@ -2187,9 +3856,30 @@
       ctx.fillStyle = volG;
       ctx.beginPath();
       ctx.moveTo(pxS, pyS);
-      ctx.arc(pxS, pyS, volLen, player.angle - 0.36, player.angle + 0.36);
+      ctx.arc(pxS, pyS, volLen, player.angle - 0.34, player.angle + 0.34);
       ctx.closePath();
       ctx.fill();
+
+      // Eerie glowing zombie eyes peering out of the pitch-black darkness when close!
+      for (const z of zombies) {
+        const d = Math.hypot(z.x - player.x, z.y - player.y);
+        if (d > 420 || !hasLineOfSight(player.x, player.y, z.x, z.y)) continue;
+        const ex = (z.x - camX) * zoom;
+        const ey = (z.y - z.h * 0.76 - camY) * zoom;
+        const glowA = Math.max(0.18, (1 - d / 420) * 0.85);
+        const eyeCol = z.type === 'spitter' ? `rgba(155, 255, 60, ${glowA})` : `rgba(255, 28, 28, ${glowA})`;
+        const haloCol = z.type === 'spitter' ? `rgba(120, 240, 40, ${glowA * 0.35})` : `rgba(255, 20, 20, ${glowA * 0.35})`;
+        const spread = (z.type === 'brute' ? 7 : 5) * zoom;
+        const dot = Math.max(2, 2.5 * zoom);
+        ctx.fillStyle = haloCol;
+        ctx.beginPath();
+        ctx.arc(ex - spread, ey, dot * 2.4, 0, Math.PI * 2);
+        ctx.arc(ex + spread, ey, dot * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = eyeCol;
+        ctx.fillRect(Math.round(ex - spread - dot / 2), Math.round(ey - dot / 2), Math.round(dot), Math.round(dot));
+        ctx.fillRect(Math.round(ex + spread - dot / 2), Math.round(ey - dot / 2), Math.round(dot), Math.round(dot));
+      }
       ctx.restore();
     } else {
       // Golden-hour sunset transition in the last 50 seconds before nightfall!
@@ -2227,9 +3917,103 @@
     }
 
     renderMinimap();
+    drawCrosshair();
+  }
+
+  function drawCrosshair() {
+    updateCursorVisibility();
+    if (!running || paused || inventoryOpen || gameOver || !player) return;
+    if (mouse.x <= 0 && mouse.y <= 0) return;
+
+    const w = getActiveWeapon();
+    const mx = Math.round(mouse.x) + 0.5;
+    const my = Math.round(mouse.y) + 0.5;
+    const recoil = player.recoil || 0;
+    const chColor = CROSSHAIR_COLORS[gameSettings.crosshairIdx].hex;
+
+    ctx.save();
+    if (w.id === 'shotgun') {
+      // Fortnite-style square shotgun reticle with 4 crisp corner brackets + center dot!
+      const half = Math.round(18 + recoil * 1.15);
+      const arm = 8;
+
+      // Subtle translucent full square outline so the shotgun box reads immediately
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx - half, my - half, half * 2, half * 2);
+
+      const drawCorners = (color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        // Top-left
+        ctx.moveTo(mx - half, my - half + arm);
+        ctx.lineTo(mx - half, my - half);
+        ctx.lineTo(mx - half + arm, my - half);
+        // Top-right
+        ctx.moveTo(mx + half - arm, my - half);
+        ctx.lineTo(mx + half, my - half);
+        ctx.lineTo(mx + half, my - half + arm);
+        // Bottom-right
+        ctx.moveTo(mx + half, my + half - arm);
+        ctx.lineTo(mx + half, my + half);
+        ctx.lineTo(mx + half - arm, my + half);
+        // Bottom-left
+        ctx.moveTo(mx - half + arm, my + half);
+        ctx.lineTo(mx - half, my + half);
+        ctx.lineTo(mx - half, my + half - arm);
+        ctx.stroke();
+      };
+
+      drawCorners('rgba(0, 0, 0, 0.85)', 4);
+      drawCorners(chColor, 2);
+
+      // Crisp center dot
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.fillRect(Math.round(mouse.x) - 2, Math.round(mouse.y) - 2, 4, 4);
+      ctx.fillStyle = chColor;
+      ctx.fillRect(Math.round(mouse.x) - 1, Math.round(mouse.y) - 1, 2, 2);
+    } else if (w.melee) {
+      // Compact melee reticle
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(mx, my, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 224, 130, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mx, my, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(mouse.x) - 1, Math.round(mouse.y) - 1, 2, 2);
+    } else {
+      // Standard tactical 4-tick crosshair for Pistol / SMG / AK-47
+      const gap = Math.round(6 + recoil * 0.85);
+      const len = 8;
+      const drawTicks = (color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(mx - gap - len, my); ctx.lineTo(mx - gap, my);
+        ctx.moveTo(mx + gap, my); ctx.lineTo(mx + gap + len, my);
+        ctx.moveTo(mx, my - gap - len); ctx.lineTo(mx, my - gap);
+        ctx.moveTo(mx, my + gap); ctx.lineTo(mx, my + gap + len);
+        ctx.stroke();
+      };
+      drawTicks('rgba(0, 0, 0, 0.85)', 4);
+      drawTicks(chColor, 2);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.fillRect(Math.round(mouse.x) - 2, Math.round(mouse.y) - 2, 4, 4);
+      ctx.fillStyle = chColor;
+      ctx.fillRect(Math.round(mouse.x) - 1, Math.round(mouse.y) - 1, 2, 2);
+    }
+    ctx.restore();
   }
 
   function renderMinimap() {
+    if (!player || !player.hasMap) return;
     const mw = miniCanvas.width;
     const mh = miniCanvas.height;
     const ts = world.TILE_SIZE;
@@ -2292,6 +4076,17 @@
       if (zx >= 0 && zx < mw && zy >= 0 && zy < mh) miniCtx.fillRect(zx - 1.5, zy - 1.5, 3, 3);
     }
 
+    if (waypoint) {
+      const wx = (waypoint.x / ts - startTx) * cellW;
+      const wy = (waypoint.y / ts - startTy) * cellH;
+      if (wx >= 0 && wx < mw && wy >= 0 && wy < mh) {
+        miniCtx.fillStyle = '#ffd452';
+        miniCtx.fillRect(wx - 3, wy - 3, 6, 6);
+        miniCtx.fillStyle = '#ff3838';
+        miniCtx.fillRect(wx - 2, wy - 2, 4, 4);
+      }
+    }
+
     const pcx = (ptx - startTx) * cellW;
     const pcy = (pty - startTy) * cellH;
     miniCtx.fillStyle = '#ffffff';
@@ -2306,7 +4101,8 @@
       const unlocked = Boolean(player && player.unlocked[w.id]);
       const slot = document.createElement('div');
       slot.className = 'hotbar-slot' + (player && player.weaponIdx === i ? ' active' : '') + (!unlocked ? ' locked' : '');
-      slot.innerHTML = `<span class="slot-key">${w.key}</span><span class="slot-icon">${w.icon}</span><span class="slot-name">${w.short}</span>`;
+      slot.title = unlocked ? `[${w.key}] ${w.name}` : `[${w.key}] ${w.name} (zaključano)`;
+      slot.innerHTML = `<span class="slot-key">${w.key}</span><img class="slot-img" src="${getWeaponIconUrl(w.id)}" alt="${w.name}" />`;
       slot.addEventListener('click', () => switchWeapon(i));
       el.weaponHotbar.appendChild(slot);
     });
@@ -2328,10 +4124,15 @@
     el.armorText.textContent = `${totalArmor}/${maxArmor}`;
     el.armorFill.style.width = `${(totalArmor / maxArmor) * 100}%`;
     el.stamFill.style.width = `${player.stamina}%`;
+    if (el.hungerText) el.hungerText.textContent = `${Math.ceil(player.hunger)}`;
+    if (el.hungerFill) el.hungerFill.style.width = `${player.hunger}%`;
+    if (el.thirstText) el.thirstText.textContent = `${Math.ceil(player.thirst)}`;
+    if (el.thirstFill) el.thirstFill.style.width = `${player.thirst}%`;
 
-    el.killCount.textContent = String(kills);
-    el.woodCount.textContent = String(player.wood);
-    el.grenadeCount.textContent = String(player.grenades);
+    if (el.killCount) el.killCount.textContent = String(kills);
+    if (el.woodCount) el.woodCount.textContent = String(player.wood);
+    if (el.grenadeCount) el.grenadeCount.textContent = String(player.grenades);
+    if (el.invBadge) el.invBadge.textContent = String(getInventoryBadgeCount());
 
     el.dayBadge.textContent = isNight ? `NOĆ ${day}` : `DAN ${day}`;
     el.dayBadge.classList.toggle('night', isNight);
@@ -2342,22 +4143,53 @@
     const bldg = currentBldg !== null ? currentBldg : world.getBuildingAtPixel(player.x, player.y);
     const secX = Math.floor(Math.floor(player.x / world.TILE_SIZE) / world.CHUNK_SIZE);
     const secY = Math.floor(Math.floor(player.y / world.TILE_SIZE) / world.CHUNK_SIZE);
+    const biome = world.getBiomeAtPixel ? world.getBiomeAtPixel(player.x, player.y) : 'city';
     el.locationPill.textContent = bldg
       ? `${bldg.name.toUpperCase()} [${secX}, ${secY}]`
-      : `SEKTOR [${secX}, ${secY}]`;
+      : biome === 'forest'
+      ? `GUSTA ŠUMA [${secX}, ${secY}]`
+      : `GRAD [${secX}, ${secY}]`;
 
     const w = getActiveWeapon();
-    el.activeWeaponName.textContent = w.name.toUpperCase();
-    el.ammoReadout.textContent = w.melee
-      ? 'MELEE'
-      : player.reloadTimer > 0
-      ? 'PUNJENJE...'
-      : `${player.mags[w.id]} / ${player.ammoReserve}`;
+    if (el.activeWeaponName) el.activeWeaponName.textContent = w.name.toUpperCase();
+    if (el.ammoReadout) {
+      el.ammoReadout.textContent = w.melee
+        ? ''
+        : player.reloadTimer > 0
+        ? 'PUNJENJE...'
+        : `${player.mags[w.id]} / ${player.ammoReserve}`;
+    }
+
+    if (el.waypointHud && el.wpArrow && el.wpText) {
+      if (waypoint) {
+        const wdx = waypoint.x - player.x;
+        const wdy = waypoint.y - player.y;
+        const distM = Math.max(1, Math.round(Math.hypot(wdx, wdy) / 50));
+        const deg = (Math.atan2(wdy, wdx) * 180) / Math.PI;
+        let dirLabel = 'DESNO';
+        let arrowChar = '→';
+        if (deg >= -22.5 && deg < 22.5) { dirLabel = 'DESNO'; arrowChar = '→'; }
+        else if (deg >= 22.5 && deg < 67.5) { dirLabel = 'NAZAD-DESNO'; arrowChar = '↘'; }
+        else if (deg >= 67.5 && deg < 112.5) { dirLabel = 'NAZAD'; arrowChar = '↓'; }
+        else if (deg >= 112.5 && deg < 157.5) { dirLabel = 'NAZAD-LIJEVO'; arrowChar = '↙'; }
+        else if (deg >= 157.5 || deg < -157.5) { dirLabel = 'LIJEVO'; arrowChar = '←'; }
+        else if (deg >= -157.5 && deg < -112.5) { dirLabel = 'NAPRIJED-LIJEVO'; arrowChar = '↖'; }
+        else if (deg >= -112.5 && deg < -67.5) { dirLabel = 'NAPRIJED'; arrowChar = '↑'; }
+        else { dirLabel = 'NAPRIJED-DESNO'; arrowChar = '↗'; }
+        el.wpArrow.textContent = arrowChar;
+        el.wpText.textContent = `CILJ: ${dirLabel} • ${distM}m`;
+        el.waypointHud.classList.remove('hidden');
+      } else {
+        el.waypointHud.classList.add('hidden');
+      }
+    }
 
     const near = getNearestInteractable();
     if (near) {
       el.interactPrompt.classList.remove('hidden');
-      if (near.kind === 'crate') {
+      if (near.kind === 'pond') {
+        el.interactPrompt.textContent = '[E] Popij vodu iz jezera (+45 Voda)';
+      } else if (near.kind === 'crate') {
         el.interactPrompt.textContent = '[E] Otvori sanduk s opremom';
       } else {
         const d = near.obj;
@@ -2377,7 +4209,7 @@
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
     lastTime = ts;
-    if (running && !paused && !gameOver) {
+    if (running && !paused && !inventoryOpen && !bigMapOpen && !gameOver) {
       update(dt);
       render();
     } else if (world) {
@@ -2389,15 +4221,44 @@
   window.addEventListener('resize', resize);
 
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (!running || gameOver || paused) return;
+      if (bigMapOpen) setBigMapOpen(false);
+      setInventoryOpen(!inventoryOpen);
+      return;
+    }
+
     keys[e.code] = true;
     if (!running || gameOver) return;
+
+    if (e.code === 'KeyM' && !paused && !inventoryOpen) {
+      setBigMapOpen(!bigMapOpen);
+      return;
+    }
+
+    if (e.code === 'Escape' && bigMapOpen) {
+      setBigMapOpen(false);
+      return;
+    }
+
+    if (e.code === 'Escape' && inventoryOpen) {
+      setInventoryOpen(false);
+      return;
+    }
+
+    if (e.code === 'Escape' && buildMode) {
+      exitBuildMode();
+      return;
+    }
 
     if (e.code === 'KeyP' || e.code === 'Escape') {
       paused = !paused;
       el.pauseOverlay.classList.toggle('hidden', !paused);
+      updateCursorVisibility();
       return;
     }
-    if (paused) return;
+    if (paused || inventoryOpen || bigMapOpen) return;
 
     if (e.code === 'Digit1') switchWeapon(0);
     else if (e.code === 'Digit2') switchWeapon(1);
@@ -2436,7 +4297,12 @@
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (!running || paused || gameOver) return;
+    if (!running || paused || inventoryOpen || gameOver) return;
+    if (buildMode) {
+      if (e.button === 0) tryPlaceBuildAtMouse();
+      else if (e.button === 2) exitBuildMode();
+      return;
+    }
     if (e.button === 0) { mouse.down = true; mouse.justPressed = true; }
     else if (e.button === 2) throwGrenade();
   });
@@ -2448,7 +4314,7 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('wheel', (e) => {
-    if (!running || paused || gameOver) return;
+    if (!running || paused || inventoryOpen || gameOver) return;
     const unlockedIndices = WEAPON_DEFS.map((w, i) => (player.unlocked[w.id] ? i : -1)).filter((i) => i >= 0);
     if (unlockedIndices.length <= 1) return;
     const curPos = unlockedIndices.indexOf(player.weaponIdx);
@@ -2457,20 +4323,154 @@
     switchWeapon(nextIdx);
   });
 
-  el.btnStartGame.addEventListener('click', initGame);
-  el.btnResume.addEventListener('click', () => { paused = false; el.pauseOverlay.classList.add('hidden'); });
+  // Main Menu, Skin Carousel, Multiplayer, Options & Settings buttons
+  if (el.btnMenuSingle) {
+    el.btnMenuSingle.addEventListener('click', () => {
+      skinReturnMode = 'single';
+      showMenuScreen('skin');
+    });
+  }
+  if (el.btnMenuMulti) {
+    el.btnMenuMulti.addEventListener('click', () => showMenuScreen('multi'));
+  }
+  if (el.btnMenuOptions) {
+    el.btnMenuOptions.addEventListener('click', () => showMenuScreen('options'));
+  }
+  if (el.btnMenuSettings) {
+    el.btnMenuSettings.addEventListener('click', () => showMenuScreen('settings'));
+  }
+  if (el.btnSkinPrev) {
+    el.btnSkinPrev.addEventListener('click', () => {
+      const len = window.PIXEL_SPRITES.PLAYER_SKINS.length;
+      saveSelectedSkin((selectedSkinIdx - 1 + len) % len);
+      renderSkinPicker();
+    });
+  }
+  if (el.btnSkinNext) {
+    el.btnSkinNext.addEventListener('click', () => {
+      const len = window.PIXEL_SPRITES.PLAYER_SKINS.length;
+      saveSelectedSkin((selectedSkinIdx + 1) % len);
+      renderSkinPicker();
+    });
+  }
+  if (el.btnSkinBack) {
+    el.btnSkinBack.addEventListener('click', () => {
+      showMenuScreen(skinReturnMode === 'multi' ? 'multi' : 'main');
+    });
+  }
+  el.btnStartGame.addEventListener('click', () => {
+    if (skinReturnMode === 'multi') {
+      showMenuScreen('multi');
+    } else {
+      initGame();
+    }
+  });
+  if (el.btnMpPickSkin) {
+    el.btnMpPickSkin.addEventListener('click', () => {
+      skinReturnMode = 'multi';
+      showMenuScreen('skin');
+    });
+  }
+  if (el.btnMpHost) el.btnMpHost.addEventListener('click', startMultiplayerHost);
+  if (el.btnMpJoin) el.btnMpJoin.addEventListener('click', joinMultiplayerRoom);
+  if (el.btnMpBack) el.btnMpBack.addEventListener('click', () => showMenuScreen('main'));
+  if (el.btnOptionsBack) el.btnOptionsBack.addEventListener('click', () => showMenuScreen('main'));
+  if (el.btnSettingsBack) el.btnSettingsBack.addEventListener('click', () => showMenuScreen('main'));
+  if (el.btnSetSfx) {
+    el.btnSetSfx.addEventListener('click', () => {
+      window.retroSFX.muted = !window.retroSFX.muted;
+      el.btnSetSfx.textContent = window.retroSFX.muted ? 'ISKLJUČENO' : 'UKLJUČENO';
+    });
+  }
+  if (el.btnSetShake) {
+    el.btnSetShake.addEventListener('click', () => {
+      gameSettings.shake = !gameSettings.shake;
+      el.btnSetShake.textContent = gameSettings.shake ? 'UKLJUČENO' : 'ISKLJUČENO';
+    });
+  }
+  if (el.btnSetCrosshair) {
+    el.btnSetCrosshair.addEventListener('click', () => {
+      gameSettings.crosshairIdx = (gameSettings.crosshairIdx + 1) % CROSSHAIR_COLORS.length;
+      el.btnSetCrosshair.textContent = CROSSHAIR_COLORS[gameSettings.crosshairIdx].name;
+    });
+  }
+  if (el.btnResetRecord) {
+    el.btnResetRecord.addEventListener('click', () => {
+      try { localStorage.removeItem('deadblock_best'); } catch {}
+      el.bestRecordText.textContent = 'REKORD: DAN 1 • 0 ELIMINIRANIH';
+      el.btnResetRecord.textContent = 'RESETIRANO!';
+      setTimeout(() => { el.btnResetRecord.textContent = 'RESETIRAJ'; }, 1500);
+    });
+  }
+  el.btnResume.addEventListener('click', () => {
+    paused = false;
+    el.pauseOverlay.classList.add('hidden');
+    updateCursorVisibility();
+  });
   el.btnRestartPause.addEventListener('click', initGame);
   el.btnRestartDead.addEventListener('click', initGame);
+  if (el.btnInventory) {
+    el.btnInventory.addEventListener('click', () => {
+      if (!running || gameOver || paused) return;
+      setInventoryOpen(!inventoryOpen);
+    });
+  }
+  el.btnCloseInventory.addEventListener('click', () => setInventoryOpen(false));
+  if (el.tabBackpack) el.tabBackpack.addEventListener('click', () => setInventoryTab('backpack'));
+  if (el.tabCrafting) el.tabCrafting.addEventListener('click', () => setInventoryTab('crafting'));
+  if (el.minimapWrap) {
+    el.minimapWrap.addEventListener('click', () => {
+      if (running && !paused && !inventoryOpen && !gameOver) setBigMapOpen(true);
+    });
+  }
+  if (el.btnCloseBigMap) el.btnCloseBigMap.addEventListener('click', () => setBigMapOpen(false));
+  if (el.btnClearWaypoint) {
+    el.btnClearWaypoint.addEventListener('click', () => {
+      waypoint = null;
+      renderBigMap();
+      updateHUD();
+    });
+  }
+  if (el.bigMapCanvas) {
+    el.bigMapCanvas.addEventListener('mousedown', (ev) => {
+      if (!bigMapOpen || !world) return;
+      if (ev.button === 2) {
+        waypoint = null;
+        renderBigMap();
+        updateHUD();
+        return;
+      }
+      if (ev.button === 0) {
+        const rect = el.bigMapCanvas.getBoundingClientRect();
+        const cx = ((ev.clientX - rect.left) / rect.width) * el.bigMapCanvas.width;
+        const cy = ((ev.clientY - rect.top) / rect.height) * el.bigMapCanvas.height;
+        const wx = (bigMapOrigin.startTx + cx / bigMapOrigin.cellW) * world.TILE_SIZE;
+        const wy = (bigMapOrigin.startTy + cy / bigMapOrigin.cellH) * world.TILE_SIZE;
+        waypoint = { x: wx, y: wy };
+        window.retroSFX.pickup();
+        renderBigMap();
+        updateHUD();
+      }
+    });
+    el.bigMapCanvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
   el.btnPause.addEventListener('click', () => {
     if (!running || gameOver) return;
+    if (inventoryOpen) setInventoryOpen(false);
     paused = !paused;
     el.pauseOverlay.classList.toggle('hidden', !paused);
+    updateCursorVisibility();
   });
-  el.btnMute.addEventListener('click', () => {
-    window.retroSFX.muted = !window.retroSFX.muted;
-    el.btnMute.textContent = window.retroSFX.muted ? 'MUTE' : 'SFX';
-  });
+  if (el.btnMute) {
+    el.btnMute.addEventListener('click', () => {
+      window.retroSFX.muted = !window.retroSFX.muted;
+      el.btnMute.textContent = window.retroSFX.muted ? 'MUTE' : 'SFX';
+    });
+  }
 
+  selectedSkinIdx = loadSelectedSkin();
+  renderSkinPicker();
+  setupInventoryDropZones();
   resize();
   const best = loadBest();
   el.bestRecordText.textContent = `REKORD: DAN ${best.day} • ${best.kills} ELIMINIRANIH`;

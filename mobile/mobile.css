@@ -1,0 +1,255 @@
+/* DEAD BLOCK — Isolated Mobile Touch Controls & Responsive Layout (mobile/mobile.css)
+   Safe to remove/replace the entire mobile/ folder without affecting PC gameplay! */
+
+body.is-mobile-ui,
+body.is-mobile-ui html,
+body.is-mobile-ui #gameCanvas {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+.mobile-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+}
+
+/* VIRTUAL JOYSTICKS */
+.mob-joy-base {
+  position: fixed;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background: rgba(14, 18, 26, 0.48);
+  border: 3px solid rgba(180, 198, 228, 0.45);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mob-joy-left {
+  left: 18px;
+  bottom: 84px;
+}
+
+.mob-joy-right {
+  right: 18px;
+  bottom: 24px;
+  border-color: rgba(255, 120, 95, 0.55);
+}
+
+.mob-joy-right.firing {
+  border-color: #ff5252;
+  background: rgba(120, 24, 24, 0.45);
+}
+
+.mob-joy-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(220, 230, 248, 0.72);
+  border: 3px solid #0b0e14;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  transform: translate(0px, 0px);
+}
+
+.mob-joy-right .mob-joy-knob {
+  background: rgba(255, 170, 110, 0.8);
+}
+
+.mob-joy-label {
+  position: absolute;
+  bottom: -18px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(225, 235, 250, 0.75);
+  text-shadow: 1px 1px 0 #05070a;
+  pointer-events: none;
+}
+
+/* ACTION BUTTONS CLUSTER */
+.mob-actions-right {
+  position: fixed;
+  right: 152px;
+  bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.mob-actions-top {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.mob-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: rgba(20, 26, 38, 0.82);
+  color: #f4f6fb;
+  border: 2px solid #56668a;
+  box-shadow: 2px 2px 0 #06080d;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.mob-btn:active {
+  transform: scale(0.93);
+  background: #364566;
+  border-color: #ffd452;
+}
+
+.mob-btn-wide {
+  width: auto;
+  height: 38px;
+  padding: 0 11px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.mob-btn-accent {
+  border-color: #ffd452;
+  color: #ffe885;
+}
+
+.mob-btn-heal {
+  border-color: #6fd678;
+  color: #9ae6b4;
+}
+
+.mob-btn-sub {
+  font-size: 8px;
+  font-weight: 700;
+  color: #b4c0da;
+  margin-top: 1px;
+}
+
+/* RESPONSIVE TWEAKS FOR MOBILE SCREENS */
+body.is-mobile-ui .hud-top {
+  top: 6px;
+  left: 8px;
+  right: 8px;
+}
+
+body.is-mobile-ui .hud-center {
+  padding: 4px 10px;
+  min-width: 155px;
+}
+
+body.is-mobile-ui .day-badge {
+  font-size: 12px;
+}
+
+body.is-mobile-ui .phase-sub,
+body.is-mobile-ui .location-pill {
+  font-size: 9.5px;
+}
+
+body.is-mobile-ui #minimapCanvas {
+  width: 108px;
+  height: 82px;
+}
+
+body.is-mobile-ui .hud-bottom {
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+}
+
+body.is-mobile-ui .hotbar-slot {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+}
+
+body.is-mobile-ui .slot-img {
+  width: 34px;
+  height: 34px;
+}
+
+body.is-mobile-ui .vitals-center {
+  width: 190px;
+  gap: 3px;
+}
+
+body.is-mobile-ui .bar-label {
+  font-size: 9.5px;
+}
+
+body.is-mobile-ui .pixel-bar {
+  height: 10px;
+}
+
+body.is-mobile-ui .pixel-bar.thin {
+  height: 6px;
+}
+
+body.is-mobile-ui .interact-prompt {
+  bottom: 118px;
+  font-size: 11px;
+  padding: 5px 10px;
+}
+
+body.is-mobile-ui .mc-inv-grid {
+  grid-template-columns: repeat(6, 48px);
+  gap: 4px;
+}
+
+body.is-mobile-ui .mc-slot {
+  width: 48px;
+  height: 48px;
+}
+
+body.is-mobile-ui .mc-slot-img {
+  width: 34px;
+  height: 34px;
+}
+
+body.is-mobile-ui .mc-top-section {
+  grid-template-columns: 54px 104px 1fr;
+  gap: 8px;
+}
+
+body.is-mobile-ui .mc-doll-wrap {
+  width: 104px;
+  height: 124px;
+}
+
+body.is-mobile-ui #invPlayerCanvas {
+  width: 92px;
+  height: 114px;
+}
+
+body.is-mobile-ui .craft-grid {
+  grid-template-columns: 1fr;
+}
+
+body.is-mobile-ui .mp-columns {
+  grid-template-columns: 1fr;
+}
+
+body.is-mobile-ui #bigMapCanvas {
+  width: 100%;
+  height: auto;
+}

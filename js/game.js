@@ -2768,18 +2768,23 @@
       }
     }
 
-    // Player movement (disabled while downed in Co-op!)
+    // Player movement (supports both PC keyboard and optional mobile/mobile.js virtual joystick!)
     let mx = 0, my = 0;
+    const mob = window.DeadBlockMobileInput;
     if (!player.downed) {
       if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) my += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (mob && mob.enabled && (mob.mx !== 0 || mob.my !== 0)) {
+        mx = mob.mx;
+        my = mob.my;
+      }
     }
 
     const len = Math.hypot(mx, my);
     player.moving = len > 0;
-    if (len > 0) { mx /= len; my /= len; }
+    if (len > 1) { mx /= len; my /= len; }
 
     if (player.dashCd > 0) player.dashCd -= dt;
     if (player.dashTimer > 0) {
@@ -2787,7 +2792,7 @@
       moveWithCollision(player, player.dashVx * dt, player.dashVy * dt, false);
       if (Math.random() < 0.5) spawnParticles(player.x, player.y - 24, '#7d8fa8', 1, 60, 6);
     } else {
-      const sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && player.moving && player.stamina > 5;
+      const sprinting = ((keys['ShiftLeft'] || keys['ShiftRight']) || (mob && mob.sprint)) && player.moving && player.stamina > 5;
       const spd = sprinting ? 430 : 290;
       if (sprinting) player.stamina = Math.max(0, player.stamina - 34 * dt);
       else player.stamina = Math.min(100, player.stamina + 22 * dt);
@@ -2818,9 +2823,13 @@
     }
 
     const zoom = getViewZoom();
-    const worldMouseX = camera.x + mouse.x / zoom;
-    const worldMouseY = camera.y + mouse.y / zoom;
-    player.angle = Math.atan2(worldMouseY - (player.y - 36), worldMouseX - player.x);
+    if (mob && mob.enabled && mob.aiming) {
+      player.angle = mob.aimAngle;
+    } else if (!mob || !mob.enabled) {
+      const worldMouseX = camera.x + mouse.x / zoom;
+      const worldMouseY = camera.y + mouse.y / zoom;
+      player.angle = Math.atan2(worldMouseY - (player.y - 36), worldMouseX - player.x);
+    }
 
     if (player.fireCd > 0) player.fireCd -= dt;
     if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 65 * dt);
@@ -2843,7 +2852,8 @@
     }
 
     const activeW = getActiveWeapon();
-    if (!player.downed && !buildMode && mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) {
+    const mobFire = Boolean(mob && mob.enabled && mob.firing);
+    if (!player.downed && !buildMode && ((mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) || mobFire)) {
       fireWeapon();
     }
     mouse.justPressed = false;
@@ -4668,6 +4678,15 @@
       el.btnMute.textContent = window.retroSFX.muted ? 'MUTE' : 'SFX';
     });
   }
+
+  window.DeadBlockOnMobileCanvasTap = function (sx, sy) {
+    if (!running || paused || inventoryOpen || bigMapOpen || gameOver) return;
+    mouse.x = sx;
+    mouse.y = sy;
+    if (buildMode) {
+      tryPlaceBuildAtMouse();
+    }
+  };
 
   selectedSkinIdx = loadSelectedSkin();
   renderSkinPicker();

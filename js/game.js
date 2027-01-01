@@ -243,16 +243,42 @@
   ];
   const gameSettings = { shake: true, crosshairIdx: 0 };
 
+  const MAX_MP_FRIENDS = 4;
   const mp = {
     active: false,
     isHost: false,
     peer: null,
-    conn: null,
+    myId: '',
+    conns: new Map(),   // peerId -> DataConnection (Host holds up to 4 friends; Client holds 1 Host conn)
+    remotes: new Map(), // peerId -> remote player state
     roomCode: '',
     name: 'Ivor',
-    remote: null,
     sendTimer: 0
   };
+
+  function hasActiveCoop() {
+    for (const c of mp.conns.values()) {
+      if (c && c.open) return true;
+    }
+    return false;
+  }
+
+  function getNearestTeammate(maxDist = 130) {
+    if (!player) return null;
+    let best = null;
+    let bestDist = maxDist;
+    for (const [id, rp] of mp.remotes.entries()) {
+      const d = Math.hypot(rp.x - player.x, rp.y - player.y);
+      if (d <= maxDist) {
+        // Prioritize a downed teammate over an alive hurt teammate
+        if (!best || (rp.downed && !best.rp.downed) || (rp.downed === best.rp.downed && d < bestDist)) {
+          best = { id, rp };
+          bestDist = d;
+        }
+      }
+    }
+    return best;
+  }
 
   const CRAFT_RECIPES = [
     // Navigation Map (unlocks Top-Right Radar + [M] Big Map with Waypoint!)
@@ -351,27 +377,55 @@
     el.mpStatusText.classList.toggle('warn', isWarn);
   }
 
-  function mpSend(payload) {
-    if (mp.conn && mp.conn.open) {
-      try { mp.conn.send(payload); } catch {}
+  function mpSend(payload, excludePeerId = null) {
+    const out = payload.id ? payload : { ...payload, id: mp.myId || (mp.peer && mp.peer.id) || 'host' };
+    for (const [pid, c] of mp.conns.entries()) {
+      if (excludePeerId && pid === excludePeerId) continue;
+      if (c && c.open) {
+        try { c.send(out); } catch {}
+      }
+    }
+  }
+
+  function mpSendTo(targetPeerId, payload) {
+    const out = payload.id ? payload : { ...payload, id: mp.myId || (mp.peer && mp.peer.id) || 'host' };
+    if (mp.isHost) {
+      const c = mp.conns.get(targetPeerId);
+      if (c && c.open) { try { c.send(out); } catch {} }
+    } else {
+      mpSend({ ...out, targetId: targetPeerId });
     }
   }
 
   function bindMpConnection(conn) {
-    mp.conn = conn;
+    const pid = conn.peer;
+
+    // Enforce max 4 friends joining the room!
+    if (mp.isHost && mp.conns.size >= MAX_MP_FRIENDS) {
+      conn.on('open', () => {
+        try { conn.send({ type: 'roomFull', max: MAX_MP_FRIENDS }); } catch {}
+        setTimeout(() => { try { conn.close(); } catch {} }, 150);
+      });
+      return;
+    }
+
+    mp.conns.set(pid, conn);
     mp.active = true;
 
     conn.on('open', () => {
       if (mp.isHost) {
-        mpSend({
-          type: 'init',
-          seed: currentWorldSeed,
-          day,
-          isNight,
-          phaseTimer,
-          hostName: mp.name
-        });
-        showBanner('PRIJATELJ SE PRIDRUŽIO SOBI!', true);
+        try {
+          conn.send({
+            type: 'init',
+            seed: currentWorldSeed,
+            day,
+            isNight,
+            phaseTimer,
+            hostName: mp.name,
+            hostId: mp.myId
+          });
+        } catch {}
+        showBanner(`PRIJATELJ SE PRIDRUŽIO (${mp.conns.size}/${MAX_MP_FRIENDS})!`, true);
       } else {
         setMpStatus('Spojeno! Učitavam zajednički svijet...');
       }
@@ -379,14 +433,44 @@
 
     conn.on('data', (msg) => {
       if (!msg || !msg.type) return;
+      const senderId = msg.id || pid;
+
+      if (msg.type === 'roomFull' && !mp.isHost) {
+        setMpStatus(`Soba je puna (maksimalno ${msg.max || MAX_MP_FRIENDS} prijatelja)!`, true);
+        mp.conns.delete(pid);
+        try { conn.close(); } catch {}
+        return;
+      }
+
       if (msg.type === 'init' && !mp.isHost) {
         initGame(msg.seed);
         day = msg.day || 1;
         isNight = Boolean(msg.isNight);
         phaseTimer = msg.phaseTimer || DAY_DURATION;
         showBanner(`SPOJEN U SOBU (${msg.hostName || 'HOST'})!`, true);
-      } else if (msg.type === 'state') {
-        mp.remote = {
+        return;
+      }
+
+      if (msg.type === 'playerLeft') {
+        mp.remotes.delete(msg.leftId);
+        return;
+      }
+
+      // Host relays broadcast/targeted messages so all up to 4 friends see & help each other!
+      if (mp.isHost) {
+        if ((msg.type === 'heal' || msg.type === 'revive') && msg.targetId && msg.targetId !== mp.myId) {
+          const tc = mp.conns.get(msg.targetId);
+          if (tc && tc.open) { try { tc.send(msg); } catch {} }
+          return;
+        }
+        if (msg.type === 'state' || msg.type === 'shoot' || msg.type === 'build' || msg.type === 'door' || msg.type === 'teamWipe') {
+          mpSend({ ...msg, id: senderId }, pid);
+        }
+      }
+
+      if (msg.type === 'state') {
+        if (senderId === mp.myId) return;
+        mp.remotes.set(senderId, {
           x: msg.x,
           y: msg.y,
           angle: msg.angle,
@@ -399,8 +483,9 @@
           moving: Boolean(msg.moving),
           walkAnim: msg.walkAnim || 0,
           name: msg.name || 'Prijatelj'
-        };
+        });
       } else if (msg.type === 'heal' && player && !player.downed) {
+        if (msg.targetId && msg.targetId !== mp.myId) return;
         const amt = msg.amount || 35;
         player.hp = Math.min(player.maxHp, player.hp + amt);
         window.retroSFX.heal();
@@ -408,6 +493,7 @@
         addFloatText(player.x, player.y - 102, `PRIJATELJ TE IZLIJEČIO (+${amt} HP)!`, '#7ee787');
         updateHUD();
       } else if (msg.type === 'revive' && player && player.downed) {
+        if (msg.targetId && msg.targetId !== mp.myId) return;
         player.downed = false;
         player.hp = msg.hp || 50;
         window.retroSFX.dayChime();
@@ -443,9 +529,14 @@
     });
 
     conn.on('close', () => {
-      mp.remote = null;
-      mp.conn = null;
-      if (running) showBanner('PRIJATELJ JE NAPUSTIO SOBU', false);
+      mp.conns.delete(pid);
+      mp.remotes.delete(pid);
+      if (mp.isHost) {
+        mpSend({ type: 'playerLeft', leftId: pid });
+        if (running) showBanner(`PRIJATELJ JE NAPUSTIO SOBU (${mp.conns.size}/${MAX_MP_FRIENDS})`, false);
+      } else if (running) {
+        showBanner('HOST JE ZATVORIO SOBU', false);
+      }
     });
   }
 
@@ -456,20 +547,23 @@
     }
     mp.name = (el.mpNameInput && el.mpNameInput.value.trim()) || 'Ivor';
     mp.isHost = true;
+    mp.conns.clear();
+    mp.remotes.clear();
     const code = String(1000 + Math.floor(Math.random() * 9000));
     mp.roomCode = code;
     if (mp.peer) { try { mp.peer.destroy(); } catch {} }
-    setMpStatus('Otvaram sobu...');
+    setMpStatus('Otvaram sobu (max 4 prijatelja)...');
 
     const peer = new window.Peer(`deadblock-ivor-${code}`);
     mp.peer = peer;
-    peer.on('open', () => {
+    peer.on('open', (id) => {
+      mp.myId = id;
       if (el.mpRoomCodeText) el.mpRoomCodeText.textContent = code;
       if (el.mpRoomCodeBox) el.mpRoomCodeBox.classList.remove('hidden');
-      setMpStatus(`Soba ${code} otvorena! Pokrećem igru — pošalji kod prijatelju.`);
+      setMpStatus(`Soba ${code} otvorena (max ${MAX_MP_FRIENDS} prijatelja)! Pokrećem igru...`);
       const seed = Math.floor(Math.random() * 1000000);
       initGame(seed);
-      showBanner(`MULTIPLAYER SOBA: ${code} — POŠALJI KOD PRIJATELJU!`, true);
+      showBanner(`MULTIPLAYER SOBA: ${code} (MAX ${MAX_MP_FRIENDS} PRIJATELJA)`, true);
     });
     peer.on('connection', (conn) => bindMpConnection(conn));
     peer.on('error', (err) => {
@@ -489,13 +583,16 @@
     }
     mp.name = (el.mpNameInput && el.mpNameInput.value.trim()) || 'Prijatelj';
     mp.isHost = false;
+    mp.conns.clear();
+    mp.remotes.clear();
     mp.roomCode = code;
     if (mp.peer) { try { mp.peer.destroy(); } catch {} }
     setMpStatus(`Spajam se na sobu ${code}...`);
 
     const peer = new window.Peer();
     mp.peer = peer;
-    peer.on('open', () => {
+    peer.on('open', (id) => {
+      mp.myId = id;
       const conn = peer.connect(`deadblock-ivor-${code}`, { reliable: false });
       bindMpConnection(conn);
     });
@@ -1557,9 +1654,9 @@
 
   function handlePlayerDownOrDead() {
     if (gameOver) return;
-    const isCoop = Boolean(mp.conn && mp.conn.open);
-    if (isCoop) {
-      if (mp.remote && mp.remote.downed) {
+    if (hasActiveCoop() && mp.remotes.size > 0) {
+      const allRemotesDown = Array.from(mp.remotes.values()).every((rp) => rp.downed);
+      if (allRemotesDown) {
         mpSend({ type: 'teamWipe' });
         triggerGameOver(true);
         return;
@@ -1581,27 +1678,27 @@
   }
 
   function handleCoopHealOrRevive() {
-    if (!player || player.downed || !mp.conn || !mp.conn.open || !mp.remote) return;
-    const dist = Math.hypot(mp.remote.x - player.x, mp.remote.y - player.y);
-    if (dist > 130) {
+    if (!player || player.downed || !hasActiveCoop()) return;
+    const nearest = getNearestTeammate(130);
+    if (!nearest) {
       addFloatText(player.x, player.y - 96, 'PRIĐI BLIŽE PRIJATELJU!', '#ffd452');
       return;
     }
-    if (mp.remote.downed) {
-      mp.remote.downed = false;
-      mp.remote.hp = 50;
-      mpSend({ type: 'revive', hp: 50 });
+    const { id: targetId, rp } = nearest;
+    if (rp.downed) {
+      rp.downed = false;
+      rp.hp = 50;
+      mpSendTo(targetId, { type: 'revive', targetId, hp: 50 });
       window.retroSFX.dayChime();
-      spawnParticles(mp.remote.x, mp.remote.y - 24, '#7ee787', 18, 200, 7);
-      addFloatText(mp.remote.x, mp.remote.y - 96, 'OŽIVIO SI PRIJATELJA!', '#7ee787');
+      spawnParticles(rp.x, rp.y - 24, '#7ee787', 18, 200, 7);
+      addFloatText(rp.x, rp.y - 96, `OŽIVIO SI ${rp.name.toUpperCase()}!`, '#7ee787');
       updateHUD();
       return;
     }
-    if (mp.remote.hp >= 100) {
+    if (rp.hp >= 100) {
       addFloatText(player.x, player.y - 96, 'PRIJATELJ IMA PUNO ZDRAVLJE!', '#7ee787');
       return;
     }
-    // Use Medkit first, otherwise Herb/Bandage from backpack!
     let idx = player.inventory.findIndex((i) => i.kind === 'medkit' && i.count > 0);
     let healAmt = 45;
     if (idx < 0) {
@@ -1617,11 +1714,11 @@
     item.count -= 1;
     if (item.count <= 0) player.inventory.splice(idx, 1);
 
-    mp.remote.hp = Math.min(100, mp.remote.hp + healAmt);
-    mpSend({ type: 'heal', amount: healAmt });
+    rp.hp = Math.min(100, rp.hp + healAmt);
+    mpSendTo(targetId, { type: 'heal', targetId, amount: healAmt });
     window.retroSFX.heal();
-    spawnParticles(mp.remote.x, mp.remote.y - 28, '#6fd678', 14, 170, 6);
-    addFloatText(mp.remote.x, mp.remote.y - 96, `IZLIJEČEN (+${healAmt} HP)!`, '#7ee787');
+    spawnParticles(rp.x, rp.y - 28, '#6fd678', 14, 170, 6);
+    addFloatText(rp.x, rp.y - 96, `IZLIJEČEN (+${healAmt} HP)!`, '#7ee787');
     updateHUD();
   }
 
@@ -3079,7 +3176,7 @@
     camera.shake = Math.max(0, camera.shake - 45 * dt);
 
     // Multiplayer state broadcast (25 Hz)
-    if (mp.conn && mp.conn.open) {
+    if (hasActiveCoop()) {
       mp.sendTimer -= dt;
       if (mp.sendTimer <= 0) {
         mp.sendTimer = 0.04;
@@ -3444,8 +3541,8 @@
     }
 
     drawList.push({ sortY: player.y, type: 'player', obj: player });
-    if (mp.remote) {
-      drawList.push({ sortY: mp.remote.y, type: 'remotePlayer', obj: mp.remote });
+    for (const rp of mp.remotes.values()) {
+      drawList.push({ sortY: rp.y, type: 'remotePlayer', obj: rp });
     }
     drawList.sort((a, b) => a.sortY - b.sortY);
 
@@ -4280,16 +4377,14 @@
     }
 
     const near = getNearestInteractable();
-    const nearTeammate =
-      mp.conn && mp.conn.open && mp.remote && !player.downed &&
-      Math.hypot(mp.remote.x - player.x, mp.remote.y - player.y) <= 130;
+    const nearTeammate = !player.downed && hasActiveCoop() ? getNearestTeammate(130) : null;
 
-    if (nearTeammate && mp.remote.downed) {
+    if (nearTeammate && nearTeammate.rp.downed) {
       el.interactPrompt.classList.remove('hidden');
-      el.interactPrompt.textContent = `[H] Oživi prijatelja (${mp.remote.name})`;
-    } else if (nearTeammate && mp.remote.hp < 100) {
+      el.interactPrompt.textContent = `[H] Oživi prijatelja (${nearTeammate.rp.name})`;
+    } else if (nearTeammate && nearTeammate.rp.hp < 100) {
       el.interactPrompt.classList.remove('hidden');
-      el.interactPrompt.textContent = `[H] Izliječi prijatelja (Medkit / Zavoj)`;
+      el.interactPrompt.textContent = `[H] Izliječi ${nearTeammate.rp.name} (Medkit / Zavoj)`;
     } else if (near) {
       el.interactPrompt.classList.remove('hidden');
       if (near.kind === 'pond') {

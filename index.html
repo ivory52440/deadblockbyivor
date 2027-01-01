@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEAD BLOCK — Zombie Survival</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TOP HUD BAR -->
+    <div class="hud-top hidden" id="hudTop">
+      <div class="hud-left">
+        <div class="bar-group">
+          <div class="bar-label"><span>ZDRAVLJE</span><span id="hpText">100/100</span></div>
+          <div class="pixel-bar"><div class="pixel-fill hp-fill" id="hpFill" style="width:100%"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-label"><span id="armorLabel">OKLOP (NEMA)</span><span id="armorText">0/60</span></div>
+          <div class="pixel-bar"><div class="pixel-fill armor-fill" id="armorFill" style="width:0%"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-label"><span>IZDRŽLJIVOST</span></div>
+          <div class="pixel-bar thin"><div class="pixel-fill stam-fill" id="stamFill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="day-badge" id="dayBadge">DAN 1</div>
+        <div class="phase-sub" id="phaseSub">Vrijeme do noći: 3:00</div>
+        <div class="location-pill" id="locationPill">SEKTOR [0, 0]</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-pill">KILLS <strong id="killCount">0</strong></div>
+        <div class="stat-pill">DRVO <strong id="woodCount">5</strong></div>
+        <div class="stat-pill">GRANATE <strong id="grenadeCount">2</strong></div>
+        <button class="pixel-btn-mini" id="btnMute" title="Zvuk">SFX</button>
+        <button class="pixel-btn-mini" id="btnPause" title="Pauza (P)">II</button>
+      </div>
+    </div>
+
+    <!-- INTERACT PROMPT -->
+    <div class="interact-prompt hidden" id="interactPrompt">[E] Otvori vrata</div>
+
+    <!-- WAVE / ANNOUNCEMENT BANNER -->
+    <div class="wave-banner hidden" id="waveBanner">NOĆ 1 — VAL ZARAŽENIH DOLAZI</div>
+
+    <!-- BOTTOM HUD: WEAPON HOTBAR + RADAR -->
+    <div class="hud-bottom hidden" id="hudBottom">
+      <div class="weapon-panel">
+        <div class="active-weapon-info">
+          <span class="weapon-name" id="activeWeaponName">PIŠTOLJ 9MM</span>
+          <span class="ammo-readout" id="ammoReadout">12 / 54</span>
+          <span class="reload-hint" id="reloadHint">[R] Punjenje • [G] Granata • [SPACE] Dash</span>
+        </div>
+        <div class="hotbar" id="weaponHotbar"></div>
+      </div>
+
+      <div class="minimap-wrap">
+        <div class="minimap-label">TAKTIČKI RADAR</div>
+        <canvas id="minimapCanvas" width="160" height="120"></canvas>
+      </div>
+    </div>
+
+    <!-- START / TITLE SCREEN -->
+    <div class="overlay" id="startOverlay">
+      <div class="pixel-card title-card">
+        <div class="pixel-badge">ZOMBIE APOCALYPSE SURVIVAL</div>
+        <h1 class="game-title">DEAD BLOCK</h1>
+        <p class="game-subtitle">Beskonačni post-apokaliptični svijet. Pretražuj napuštene kuće, obuci pancirni prsluk i kacigu, barikadiraj vrata i preživi noćne valove zaraženih.</p>
+
+        <div class="best-record" id="bestRecordText">REKORD: DAN 1 • 0 ELIMINIRANIH</div>
+
+        <div class="controls-grid">
+          <div class="ctrl-item"><kbd>W A S D</kbd> Kretanje</div>
+          <div class="ctrl-item"><kbd>MIŠ + KLIK</kbd> Ciljanje i pucanje</div>
+          <div class="ctrl-item"><kbd>E</kbd> Vrata / Sanduci</div>
+          <div class="ctrl-item"><kbd>F</kbd> Barikada na vrata (1 drvo)</div>
+          <div class="ctrl-item"><kbd>1 - 5</kbd> Promjena oružja</div>
+          <div class="ctrl-item"><kbd>R</kbd> Punjenje oružja</div>
+          <div class="ctrl-item"><kbd>G</kbd> / <kbd>Desni klik</kbd> Granata</div>
+          <div class="ctrl-item"><kbd>SHIFT</kbd> Sprint</div>
+          <div class="ctrl-item"><kbd>SPACE</kbd> Brzi izbjeg (Dash)</div>
+        </div>
+
+        <div class="buildings-legend">
+          <span>POLICIJA: Sačmarica, SMG, Prsluk &amp; Kaciga</span>
+          <span>KLINIKA: Medkiti &amp; Pancirka</span>
+          <span>ORUŽARNICA: AK-47, Granate &amp; Oklop</span>
+        </div>
+
+        <button class="pixel-btn-big" id="btnStartGame">ZAPOČNI PREŽIVLJAVANJE</button>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div class="overlay hidden" id="pauseOverlay">
+      <div class="pixel-card compact-card">
+        <h2>PAUZA</h2>
+        <p class="game-subtitle">Igra je pauzirana.</p>
+        <div class="btn-stack">
+          <button class="pixel-btn-big" id="btnResume">NASTAVI</button>
+          <button class="pixel-btn-sec" id="btnRestartPause">NOVA IGRA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="pixel-card compact-card danger-card">
+        <div class="pixel-badge danger-badge">INFICIRAN</div>
+        <h2 class="gameover-title">POGINUO SI</h2>
+        <div class="gameover-stats" id="gameOverStats"></div>
+        <div class="btn-stack">
+          <button class="pixel-btn-big" id="btnRestartDead">POKUŠAJ PONOVNO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/sfx.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

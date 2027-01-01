@@ -244,6 +244,7 @@
   const gameSettings = { shake: true, crosshairIdx: 0 };
 
   const MAX_MP_FRIENDS = 4;
+  let nextZombieId = 1;
   const mp = {
     active: false,
     isHost: false,
@@ -253,8 +254,13 @@
     remotes: new Map(), // peerId -> remote player state
     roomCode: '',
     name: 'Ivor',
-    sendTimer: 0
+    sendTimer: 0,
+    worldSyncTimer: 0
   };
+
+  function isMpClient() {
+    return Boolean(mp.active && !mp.isHost);
+  }
 
   function hasActiveCoop() {
     for (const c of mp.conns.values()) {
@@ -458,14 +464,117 @@
 
       // Host relays broadcast/targeted messages so all up to 4 friends see & help each other!
       if (mp.isHost) {
-        if ((msg.type === 'heal' || msg.type === 'revive') && msg.targetId && msg.targetId !== mp.myId) {
+        if ((msg.type === 'heal' || msg.type === 'revive' || msg.type === 'pvpHit' || msg.type === 'zombieBite') && msg.targetId && msg.targetId !== mp.myId) {
           const tc = mp.conns.get(msg.targetId);
           if (tc && tc.open) { try { tc.send(msg); } catch {} }
           return;
         }
-        if (msg.type === 'state' || msg.type === 'shoot' || msg.type === 'build' || msg.type === 'door' || msg.type === 'teamWipe') {
+        if (
+          msg.type === 'state' ||
+          msg.type === 'shoot' ||
+          msg.type === 'build' ||
+          msg.type === 'door' ||
+          msg.type === 'crateOpen' ||
+          msg.type === 'pickupTake' ||
+          msg.type === 'teamWipe'
+        ) {
           mpSend({ ...msg, id: senderId }, pid);
         }
+      }
+
+      if (msg.type === 'worldSync' && !mp.isHost && world) {
+        const wasNight = isNight;
+        day = msg.day || 1;
+        isNight = Boolean(msg.isNight);
+        phaseTimer = typeof msg.phaseTimer === 'number' ? msg.phaseTimer : phaseTimer;
+        zombiesToSpawn = msg.zombiesToSpawn || 0;
+        if (!wasNight && isNight) {
+          window.retroSFX.nightSiren();
+          showBanner(`NOĆ ${day} — VAL ZARAŽENIH DOLAZI`, false);
+        } else if (wasNight && !isNight) {
+          window.retroSFX.dayChime();
+          showBanner(`DAN ${day} — ZORA JE SVANULA!`, true);
+        }
+
+        const incoming = msg.zombies || [];
+        const byId = new Map();
+        for (const z of zombies) byId.set(z.id, z);
+        const seen = new Set();
+
+        for (const nz of incoming) {
+          seen.add(nz.id);
+          const ex = byId.get(nz.id);
+          if (ex) {
+            ex.netX = nz.x;
+            ex.netY = nz.y;
+            ex.hp = nz.hp;
+            ex.maxHp = nz.maxHp;
+            if (nz.hurtFlash > 0) ex.hurtFlash = Math.max(ex.hurtFlash, nz.hurtFlash);
+          } else {
+            zombies.push({
+              id: nz.id,
+              type: nz.type,
+              x: nz.x,
+              y: nz.y,
+              netX: nz.x,
+              netY: nz.y,
+              hp: nz.hp,
+              maxHp: nz.maxHp,
+              speed: 140,
+              damage: 11,
+              radius: nz.radius || 17,
+              w: nz.w || 72,
+              h: nz.h || 96,
+              vx: 0,
+              vy: 0,
+              attackCd: 0,
+              spitCd: 2,
+              hurtFlash: nz.hurtFlash || 0,
+              wobble: Math.random() * Math.PI * 2
+            });
+          }
+        }
+        for (let i = zombies.length - 1; i >= 0; i--) {
+          if (!seen.has(zombies[i].id)) {
+            const dz = zombies[i];
+            spawnParticles(dz.x, dz.y - 36, '#7a1919', 10, 200, 7);
+            addBloodDecal(dz.x, dz.y, '#4f0e0e', 18);
+            zombies.splice(i, 1);
+          }
+        }
+        return;
+      } else if (msg.type === 'zombieHit' && mp.isHost) {
+        const tz = zombies.find((zz) => zz.id === msg.zombieId);
+        if (tz) {
+          damageZombie(tz, msg.dmg || 20, msg.kbx || 0, msg.kby || 0, true);
+        }
+        return;
+      } else if (msg.type === 'zombieBite' && player) {
+        if (msg.targetId && msg.targetId !== mp.myId) return;
+        hurtPlayer(msg.damage || 11);
+        return;
+      } else if (msg.type === 'pvpHit' && player) {
+        if (msg.targetId && msg.targetId !== mp.myId) return;
+        hurtPlayer(msg.dmg || 15);
+        addFloatText(player.x, player.y - 116, 'SUIGRAČ TE POGODIO!', '#ff8c42');
+        return;
+      } else if (msg.type === 'crateOpen' && world) {
+        for (const c of activeChunks) {
+          for (const cr of c.crates) {
+            if (cr.tx === msg.tx && cr.ty === msg.ty) cr.opened = true;
+          }
+        }
+        return;
+      } else if (msg.type === 'pickupTake' && world) {
+        for (const c of activeChunks) {
+          for (let i = c.pickups.length - 1; i >= 0; i--) {
+            if (Math.hypot(c.pickups[i].x - msg.x, c.pickups[i].y - msg.y) < 36) {
+              c.pickups.splice(i, 1);
+              break;
+            }
+          }
+        }
+        return;
       }
 
       if (msg.type === 'state') {
@@ -510,7 +619,8 @@
             vx: Math.cos(msg.angle) * w.speed,
             vy: Math.sin(msg.angle) * w.speed,
             angle: msg.angle, caliber: w.id,
-            damage: w.damage, knockback: w.knockback, life: 0.65
+            damage: w.damage, knockback: w.knockback, life: 0.65,
+            isRemote: true
           });
           muzzleFlashes.push({ x: msg.x, y: msg.y, angle: msg.angle, life: 0.06, maxLife: 0.06, scale: 1 });
         }
@@ -739,6 +849,7 @@
     activeChunks = world.getActiveChunks(player.x, player.y, 2);
 
     zombies = [];
+    nextZombieId = 1;
     bullets = [];
     enemyShots = [];
     grenades = [];
@@ -787,7 +898,9 @@
     camera.y = player.y - (canvas.height / zoom) / 2;
     camera.shake = 0;
 
-    for (let i = 0; i < 6; i++) spawnZombie('walker');
+    if (!isMpClient()) {
+      for (let i = 0; i < 6; i++) spawnZombie('walker');
+    }
 
     el.startOverlay.classList.add('hidden');
     if (el.skinOverlay) el.skinOverlay.classList.add('hidden');
@@ -1168,6 +1281,7 @@
       door.barricadeHp = Math.max(0, door.barricadeHp - z.damage * 1.6);
       spawnParticles(dcx, dcy - 18, '#997142', 7, 160, 6);
       window.retroSFX.barricade();
+      mpSend({ type: 'door', tx: door.tx, ty: door.ty, open: door.open, barricadeHp: door.barricadeHp });
       if (door.barricadeHp <= 0) addFloatText(dcx, dcy - 36, 'BARIKADA SRUŠENA!', '#e05252');
     } else if (!door.open) {
       if (door.lockHp === undefined) door.lockHp = 30;
@@ -1178,6 +1292,7 @@
         door.open = true;
         door.lockHp = 30;
         zombieFlow.timer = 0;
+        mpSend({ type: 'door', tx: door.tx, ty: door.ty, open: true, barricadeHp: 0 });
         window.retroSFX.door();
         spawnParticles(dcx, dcy - 18, '#8f5d34', 10, 170, 6);
         addFloatText(dcx, dcy - 36, 'VRATA RAZBIJENA!', '#e05252');
@@ -1234,9 +1349,12 @@
     if (!pt) return;
 
     zombies.push({
+      id: nextZombieId++,
       type,
       x: pt.x,
       y: pt.y,
+      netX: pt.x,
+      netY: pt.y,
       hp: stats.hp,
       maxHp: stats.hp,
       speed: stats.speed,
@@ -1335,6 +1453,24 @@
           }
         }
       }
+      // Friendly-fire PvP melee hit on teammates in Co-op!
+      if (hasActiveCoop()) {
+        for (const [pid, rp] of mp.remotes.entries()) {
+          if (rp.downed) continue;
+          const dx = rp.x - player.x;
+          const dy = rp.y - player.y;
+          if (Math.hypot(dx, dy) <= w.range + 22) {
+            let diff = Math.atan2(dy, dx) - player.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) < 1.1 && hasLineOfSight(player.x, player.y, rp.x, rp.y)) {
+              mpSendTo(pid, { type: 'pvpHit', targetId: pid, dmg: Math.round(w.damage * 0.5) });
+              spawnParticles(rp.x, rp.y - 34, '#a81e1e', 8, 180, 6);
+            }
+          }
+        }
+      }
+
       for (const b of getAllNearbyBarrels()) {
         if (Math.hypot(b.x - player.x, b.y - player.y) < w.range + 28) {
           if (hasLineOfSight(player.x, player.y, b.x, b.y)) {
@@ -1549,6 +1685,16 @@
     if (pd < radius * 0.72) {
       hurtPlayer(Math.round(28 * (1 - pd / radius)));
     }
+
+    if (hasActiveCoop()) {
+      for (const [pid, rp] of mp.remotes.entries()) {
+        if (rp.downed) continue;
+        const rpd = Math.hypot(rp.x - ex, rp.y - ey);
+        if (rpd < radius * 0.72) {
+          mpSendTo(pid, { type: 'pvpHit', targetId: pid, dmg: Math.round(28 * (1 - rpd / radius)) });
+        }
+      }
+    }
   }
 
   function damageBarrel(b, dmg) {
@@ -1561,9 +1707,21 @@
     }
   }
 
-  function damageZombie(z, dmg, kbx = 0, kby = 0) {
-    const isCrit = Math.random() < 0.14;
+  function damageZombie(z, dmg, kbx = 0, kby = 0, fromNetwork = false) {
+    const isCrit = !fromNetwork && Math.random() < 0.14;
     const finalDmg = isCrit ? Math.round(dmg * 1.5) : dmg;
+
+    // On Multiplayer Client, forward hit to Authoritative Host so BOTH screens share exact zombie HP!
+    if (isMpClient() && !fromNetwork) {
+      z.hurtFlash = 0.12;
+      z.hp = Math.max(1, z.hp - finalDmg);
+      window.retroSFX.zombieHit();
+      addFloatText(z.x, z.y - z.h - 4, isCrit ? `-${finalDmg}!` : `-${finalDmg}`, isCrit ? '#e8c252' : '#d95b5b');
+      spawnParticles(z.x, z.y - 36, '#7a1919', 8, 180, 5);
+      mpSend({ type: 'zombieHit', zombieId: z.id, dmg: finalDmg, kbx, kby });
+      return;
+    }
+
     z.hp -= finalDmg;
     z.hurtFlash = 0.12;
     z.vx += kbx;
@@ -2665,6 +2823,7 @@
 
     if (target.kind === 'crate') {
       target.obj.opened = true;
+      mpSend({ type: 'crateOpen', tx: target.obj.tx, ty: target.obj.ty });
       spawnParticles(target.obj.x, target.obj.y - 20, '#8f6434', 12, 200, 7);
       applyLoot(target.obj.loot);
       return;
@@ -2679,6 +2838,7 @@
       if (d.barricadeHp > 0) {
         d.barricadeHp = 0;
         d.open = true;
+        mpSend({ type: 'door', tx: d.tx, ty: d.ty, open: true, barricadeHp: 0 });
         window.retroSFX.door();
         addFloatText(dcx, dcy - 34, 'BARIKADA UKLONJENA', '#e0bf52');
       } else if (d.open) {
@@ -2690,9 +2850,11 @@
         }
         for (const z of zombies) nudgeEntityOutOfDoor(z, d, ts, true);
         d.lockHp = 30;
+        mpSend({ type: 'door', tx: d.tx, ty: d.ty, open: false, barricadeHp: d.barricadeHp });
         window.retroSFX.door();
       } else {
         d.open = true;
+        mpSend({ type: 'door', tx: d.tx, ty: d.ty, open: true, barricadeHp: d.barricadeHp });
         window.retroSFX.door();
       }
     }
@@ -2722,6 +2884,7 @@
     }
     for (const z of zombies) nudgeEntityOutOfDoor(z, d, ts, true);
     player.wood--;
+    mpSend({ type: 'door', tx: d.tx, ty: d.ty, open: false, barricadeHp: d.barricadeHp });
     window.retroSFX.barricade();
     spawnParticles(dcx, dcy - 16, '#997142', 12, 180, 7);
     addFloatText(dcx, dcy - 36, 'BARIKADIRANO', '#e0bf52');
@@ -2738,33 +2901,35 @@
 
     activeChunks = world.getActiveChunks(player.x, player.y, 2);
 
-    if (!isNight) {
-      phaseTimer -= dt;
-      if (phaseTimer <= 0) {
-        isNight = true;
-        zombiesToSpawn = 9 + day * 6;
-        spawnCooldown = 0.5;
-        window.retroSFX.nightSiren();
-        showBanner(`NOĆ ${day} — VAL ZARAŽENIH (${zombiesToSpawn}) DOLAZI`, false);
-      }
-    } else {
-      if (zombiesToSpawn > 0) {
-        spawnCooldown -= dt;
-        if (spawnCooldown <= 0) {
-          spawnZombie();
-          zombiesToSpawn--;
-          spawnCooldown = Math.max(0.45, 1.55 - day * 0.12);
+    if (!isMpClient()) {
+      if (!isNight) {
+        phaseTimer -= dt;
+        if (phaseTimer <= 0) {
+          isNight = true;
+          zombiesToSpawn = 9 + day * 6;
+          spawnCooldown = 0.5;
+          window.retroSFX.nightSiren();
+          showBanner(`NOĆ ${day} — VAL ZARAŽENIH (${zombiesToSpawn}) DOLAZI`, false);
         }
-      } else if (zombies.length === 0) {
-        isNight = false;
-        day++;
-        phaseTimer = DAY_DURATION;
-        player.hp = Math.min(player.maxHp, player.hp + 20);
-        player.wood += 2;
-        respawnDailyLoot();
-        window.retroSFX.dayChime();
-        showBanner(`DAN ${day} — ZORA JE SVANULA. NASTAVI ISTRAŽIVATI!`, true);
-        saveBest(day, kills);
+      } else {
+        if (zombiesToSpawn > 0) {
+          spawnCooldown -= dt;
+          if (spawnCooldown <= 0) {
+            spawnZombie();
+            zombiesToSpawn--;
+            spawnCooldown = Math.max(0.45, 1.55 - day * 0.12);
+          }
+        } else if (zombies.length === 0) {
+          isNight = false;
+          day++;
+          phaseTimer = DAY_DURATION;
+          player.hp = Math.min(player.maxHp, player.hp + 20);
+          player.wood += 2;
+          respawnDailyLoot();
+          window.retroSFX.dayChime();
+          showBanner(`DAN ${day} — ZORA JE SVANULA. NASTAVI ISTRAŽIVATI!`, true);
+          saveBest(day, kills);
+        }
       }
     }
 
@@ -2864,6 +3029,7 @@
         p.bobPhase += dt * 4;
         if (Math.hypot(p.x - player.x, p.y - player.y) < 52) {
           applyLoot(p);
+          mpSend({ type: 'pickupTake', x: p.x, y: p.y });
           chunk.pickups.splice(i, 1);
         }
       }
@@ -2910,11 +3076,27 @@
       }
       if (hit) { bullets.splice(i, 1); continue; }
 
+      // Friendly-fire PvP bullet hit on teammates in Co-op!
+      if (!b.isRemote && hasActiveCoop()) {
+        for (const [pid, rp] of mp.remotes.entries()) {
+          if (rp.downed) continue;
+          if (Math.abs(b.x - rp.x) < 28 && b.y >= rp.y - CHAR_WORLD_H + 6 && b.y <= rp.y + 8) {
+            mpSendTo(pid, { type: 'pvpHit', targetId: pid, dmg: Math.round(b.damage * 0.5) });
+            spawnParticles(rp.x, rp.y - 34, '#a81e1e', 8, 180, 5);
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) { bullets.splice(i, 1); continue; }
+
       for (let j = zombies.length - 1; j >= 0; j--) {
         const z = zombies[j];
         if (Math.abs(b.x - z.x) < z.radius + 14 && b.y >= z.y - z.h + 6 && b.y <= z.y + 8) {
-          const ang = Math.atan2(b.vy, b.vx);
-          damageZombie(z, b.damage, Math.cos(ang) * b.knockback, Math.sin(ang) * b.knockback);
+          if (!b.isRemote) {
+            const ang = Math.atan2(b.vy, b.vx);
+            damageZombie(z, b.damage, Math.cos(ang) * b.knockback, Math.sin(ang) * b.knockback);
+          }
           hit = true;
           break;
         }
@@ -3006,16 +3188,46 @@
       }
     }
 
-    for (const z of zombies) {
+    if (isMpClient()) {
+      // Multiplayer Client smoothly interpolates shared Host zombies (no duplicate local zombies!)
+      for (const z of zombies) {
+        if (z.hurtFlash > 0) z.hurtFlash -= dt;
+        z.wobble += dt * 7;
+        if (typeof z.netX === 'number' && typeof z.netY === 'number') {
+          z.x += (z.netX - z.x) * Math.min(1, dt * 16);
+          z.y += (z.netY - z.y) * Math.min(1, dt * 16);
+        }
+      }
+    } else for (const z of zombies) {
       if (z.hurtFlash > 0) z.hurtFlash -= dt;
       if (z.attackCd > 0) z.attackCd -= dt;
       z.wobble += dt * 7;
 
-      const pdx = player.x - z.x;
-      const pdy = player.y - z.y;
-      const pdist = Math.hypot(pdx, pdy) || 1;
+      // Pick nearest alive player (Host OR any connected Co-op friend!)
+      let targetX = player.x;
+      let targetY = player.y;
+      let targetPeerId = null;
+      let pdist = player.downed ? Infinity : Math.hypot(player.x - z.x, player.y - z.y);
+      for (const [pid, rp] of mp.remotes.entries()) {
+        if (rp.downed) continue;
+        const rd = Math.hypot(rp.x - z.x, rp.y - z.y);
+        if (rd < pdist) {
+          pdist = rd;
+          targetX = rp.x;
+          targetY = rp.y;
+          targetPeerId = pid;
+        }
+      }
+      if (!Number.isFinite(pdist)) {
+        targetX = player.x;
+        targetY = player.y;
+        pdist = Math.hypot(player.x - z.x, player.y - z.y) || 1;
+      }
+      const pdx = targetX - z.x;
+      const pdy = targetY - z.y;
+      const safeDist = pdist || 1;
 
-      if (pdist > 2400) {
+      if (pdist > 2400 && !hasActiveCoop()) {
         const pt = findSpawnRingPoint(z.radius + 4);
         if (pt) { z.x = pt.x; z.y = pt.y; }
         continue;
@@ -3024,16 +3236,18 @@
       z.vx *= Math.pow(0.01, dt);
       z.vy *= Math.pow(0.01, dt);
 
-      if (z.type === 'spitter' && pdist < 540 && pdist > 160 && hasLineOfSight(z.x, z.y, player.x, player.y)) {
+      if (z.type === 'spitter' && pdist < 540 && pdist > 160 && hasLineOfSight(z.x, z.y, targetX, targetY)) {
         z.spitCd -= dt;
         if (z.spitCd <= 0) {
           z.spitCd = 2.4;
-          enemyShots.push({ x: z.x, y: z.y - 42, vx: (pdx / pdist) * 480, vy: (pdy / pdist) * 480, life: 1.5 });
+          enemyShots.push({ x: z.x, y: z.y - 42, vx: (pdx / safeDist) * 480, vy: (pdy / safeDist) * 480, life: 1.5 });
         }
       }
 
-      // Smart door-seeking & corner-routing AI when player is inside a building!
-      const nav = getZombieNavTarget(z, currentBldg, ts);
+      // Smart door-seeking & corner-routing AI when target is Host or remote friend!
+      const nav = targetPeerId
+        ? { x: targetX, y: targetY, door: null, doorWp: null }
+        : getZombieNavTarget(z, currentBldg, ts);
       const ndx = nav.x - z.x;
       const ndy = nav.y - z.y;
       const ndist = Math.hypot(ndx, ndy) || 1;
@@ -3041,7 +3255,7 @@
       const dirY = ndy / ndist;
 
       // Actively smash ANY closed/barricaded door within reach (pre-built OR player-built, even in crowds!)
-      if (z.attackCd <= 0 && !hasLineOfSight(z.x, z.y, player.x, player.y)) {
+      if (z.attackCd <= 0 && !hasLineOfSight(z.x, z.y, targetX, targetY)) {
         let bashed = false;
         if (nav.door && (!nav.door.open || nav.door.barricadeHp > 0)) {
           const doorDist = Math.hypot(nav.doorWp.cx - z.x, nav.doorWp.cy - z.y);
@@ -3096,10 +3310,14 @@
         }
       }
 
-      // Zombie bite ONLY works with clear line of sight (no biting through walls!)
-      if (pdist < z.radius + player.radius + 14 && z.attackCd <= 0 && hasLineOfSight(z.x, z.y, player.x, player.y)) {
+      // Zombie bite ONLY works with clear line of sight (hurts Host OR sends bite to remote friend!)
+      if (pdist < z.radius + player.radius + 14 && z.attackCd <= 0 && hasLineOfSight(z.x, z.y, targetX, targetY)) {
         z.attackCd = 0.8;
-        hurtPlayer(z.damage);
+        if (targetPeerId) {
+          mpSendTo(targetPeerId, { type: 'zombieBite', targetId: targetPeerId, damage: z.damage });
+        } else {
+          hurtPlayer(z.damage);
+        }
       }
     }
 
@@ -3206,6 +3424,33 @@
           walkAnim: player.walkAnim,
           name: mp.name
         });
+      }
+
+      // Authoritative Host broadcasts shared zombies + day/night phase at ~15 Hz!
+      if (mp.isHost) {
+        mp.worldSyncTimer -= dt;
+        if (mp.worldSyncTimer <= 0) {
+          mp.worldSyncTimer = 0.065;
+          mpSend({
+            type: 'worldSync',
+            day,
+            isNight,
+            phaseTimer,
+            zombiesToSpawn,
+            zombies: zombies.map((z) => ({
+              id: z.id,
+              type: z.type,
+              x: Math.round(z.x),
+              y: Math.round(z.y),
+              hp: z.hp,
+              maxHp: z.maxHp,
+              w: z.w,
+              h: z.h,
+              radius: z.radius,
+              hurtFlash: z.hurtFlash > 0 ? 0.1 : 0
+            }))
+          });
+        }
       }
     }
 

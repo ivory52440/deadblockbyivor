@@ -395,10 +395,27 @@
           vest: msg.vest || 0,
           helmet: msg.helmet || 0,
           hp: msg.hp || 100,
+          downed: Boolean(msg.downed),
           moving: Boolean(msg.moving),
           walkAnim: msg.walkAnim || 0,
           name: msg.name || 'Prijatelj'
         };
+      } else if (msg.type === 'heal' && player && !player.downed) {
+        const amt = msg.amount || 35;
+        player.hp = Math.min(player.maxHp, player.hp + amt);
+        window.retroSFX.heal();
+        spawnParticles(player.x, player.y - 30, '#6fd678', 14, 170, 6);
+        addFloatText(player.x, player.y - 102, `PRIJATELJ TE IZLIJEČIO (+${amt} HP)!`, '#7ee787');
+        updateHUD();
+      } else if (msg.type === 'revive' && player && player.downed) {
+        player.downed = false;
+        player.hp = msg.hp || 50;
+        window.retroSFX.dayChime();
+        spawnParticles(player.x, player.y - 24, '#7ee787', 20, 220, 7);
+        showBanner('PRIJATELJ TE OŽIVIO — NATRAG U BORBU!', true);
+        updateHUD();
+      } else if (msg.type === 'teamWipe') {
+        triggerGameOver(true);
       } else if (msg.type === 'shoot') {
         const w = WEAPON_DEFS.find((wd) => wd.id === msg.weaponId) || WEAPON_DEFS[1];
         if (!w.melee) {
@@ -586,6 +603,7 @@
       angle: 0,
       hp: 100,
       maxHp: 100,
+      downed: false,
       vest: 0,
       maxVest: 35,
       helmet: 0,
@@ -1503,7 +1521,7 @@
   }
 
   function hurtPlayer(dmg) {
-    if (player.dashTimer > 0 || gameOver) return;
+    if (player.dashTimer > 0 || player.downed || gameOver) return;
     let remaining = dmg;
     const totalArmor = player.vest + player.helmet;
 
@@ -1534,14 +1552,85 @@
     addFloatText(player.x, player.y - 96, `-${dmg}`, '#e04848');
     updateHUD();
 
-    if (player.hp <= 0) triggerGameOver();
+    if (player.hp <= 0) handlePlayerDownOrDead();
   }
 
-  function triggerGameOver() {
+  function handlePlayerDownOrDead() {
+    if (gameOver) return;
+    const isCoop = Boolean(mp.conn && mp.conn.open);
+    if (isCoop) {
+      if (mp.remote && mp.remote.downed) {
+        mpSend({ type: 'teamWipe' });
+        triggerGameOver(true);
+        return;
+      }
+      if (!player.downed) {
+        player.downed = true;
+        player.hp = 0;
+        mouse.down = false;
+        mouse.justPressed = false;
+        exitBuildMode();
+        if (inventoryOpen) setInventoryOpen(false);
+        if (bigMapOpen) setBigMapOpen(false);
+        showBanner('OBOREN SI! ČEKAJ DA TE PRIJATELJ OŽIVI SA [H]!', false);
+        updateHUD();
+      }
+      return;
+    }
+    triggerGameOver(false);
+  }
+
+  function handleCoopHealOrRevive() {
+    if (!player || player.downed || !mp.conn || !mp.conn.open || !mp.remote) return;
+    const dist = Math.hypot(mp.remote.x - player.x, mp.remote.y - player.y);
+    if (dist > 130) {
+      addFloatText(player.x, player.y - 96, 'PRIĐI BLIŽE PRIJATELJU!', '#ffd452');
+      return;
+    }
+    if (mp.remote.downed) {
+      mp.remote.downed = false;
+      mp.remote.hp = 50;
+      mpSend({ type: 'revive', hp: 50 });
+      window.retroSFX.dayChime();
+      spawnParticles(mp.remote.x, mp.remote.y - 24, '#7ee787', 18, 200, 7);
+      addFloatText(mp.remote.x, mp.remote.y - 96, 'OŽIVIO SI PRIJATELJA!', '#7ee787');
+      updateHUD();
+      return;
+    }
+    if (mp.remote.hp >= 100) {
+      addFloatText(player.x, player.y - 96, 'PRIJATELJ IMA PUNO ZDRAVLJE!', '#7ee787');
+      return;
+    }
+    // Use Medkit first, otherwise Herb/Bandage from backpack!
+    let idx = player.inventory.findIndex((i) => i.kind === 'medkit' && i.count > 0);
+    let healAmt = 45;
+    if (idx < 0) {
+      idx = player.inventory.findIndex((i) => i.kind === 'herb' && i.count > 0);
+      healAmt = 25;
+    }
+    if (idx < 0) {
+      addFloatText(player.x, player.y - 96, 'NEMAŠ MEDKIT NI ZAVOJE!', '#ff7070');
+      return;
+    }
+    const item = player.inventory[idx];
+    if (item.kind === 'medkit' && item.amount) healAmt = item.amount;
+    item.count -= 1;
+    if (item.count <= 0) player.inventory.splice(idx, 1);
+
+    mp.remote.hp = Math.min(100, mp.remote.hp + healAmt);
+    mpSend({ type: 'heal', amount: healAmt });
+    window.retroSFX.heal();
+    spawnParticles(mp.remote.x, mp.remote.y - 28, '#6fd678', 14, 170, 6);
+    addFloatText(mp.remote.x, mp.remote.y - 96, `IZLIJEČEN (+${healAmt} HP)!`, '#7ee787');
+    updateHUD();
+  }
+
+  function triggerGameOver(isTeamWipe = false) {
     gameOver = true;
     running = false;
     saveBest(day, kills);
     el.gameOverStats.innerHTML = `
+      ${isTeamWipe ? '<div style="color:#ff7a7a;font-weight:900;margin-bottom:6px;">OBOJICA STE POGINULI!</div>' : ''}
       <div>Preživljeno dana: <strong>${day}</strong></div>
       <div>Eliminiranih zombija: <strong>${kills}</strong></div>
       <div>Otključana oružja: <strong>${Object.values(player.unlocked).filter(Boolean).length} / 5</strong></div>
@@ -2582,12 +2671,14 @@
       }
     }
 
-    // Player movement
+    // Player movement (disabled while downed in Co-op!)
     let mx = 0, my = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) my += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    if (!player.downed) {
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    }
 
     const len = Math.hypot(mx, my);
     player.moving = len > 0;
@@ -2612,11 +2703,11 @@
       // Hunger & Thirst survival drain (eat food & drink water from TAB inventory or ponds!)
       player.hunger = Math.max(0, player.hunger - (sprinting ? 0.56 : 0.34) * dt);
       player.thirst = Math.max(0, player.thirst - (sprinting ? 0.70 : 0.45) * dt);
-      if (player.hunger <= 0 || player.thirst <= 0) {
+      if (!player.downed && (player.hunger <= 0 || player.thirst <= 0)) {
         const drainHp = (player.hunger <= 0 ? 1.8 : 0) + (player.thirst <= 0 ? 2.0 : 0);
         player.hp = Math.max(0, player.hp - drainHp * dt);
         if (player.hp <= 0) {
-          triggerGameOver();
+          handlePlayerDownOrDead();
           return;
         }
       }
@@ -2655,7 +2746,7 @@
     }
 
     const activeW = getActiveWeapon();
-    if (!buildMode && mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) {
+    if (!player.downed && !buildMode && mouse.down && (activeW.auto || activeW.melee || mouse.justPressed)) {
       fireWeapon();
     }
     mouse.justPressed = false;
@@ -3003,6 +3094,7 @@
           vest: player.vest,
           helmet: player.helmet,
           hp: player.hp,
+          downed: Boolean(player.downed),
           moving: player.moving,
           walkAnim: player.walkAnim,
           name: mp.name
@@ -3372,14 +3464,15 @@
 
         ctx.save();
         ctx.translate(Math.round(rp.x), Math.round(rp.y));
-        if (rFaceLeft) ctx.scale(-1, 1);
+        if (rp.downed) ctx.rotate(Math.PI / 2);
+        else if (rFaceLeft) ctx.scale(-1, 1);
         ctx.drawImage(rFrames[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         if (rp.vest > 0) ctx.drawImage(S.PLAYER_VEST_FRAMES[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         if (rp.helmet > 0) ctx.drawImage(S.PLAYER_HELMET_FRAMES[rFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         ctx.restore();
 
         const rHold = S.WEAPON_HOLD[rp.weaponId] || S.WEAPON_HOLD.pistol;
-        if (rHold) {
+        if (rHold && !rp.downed) {
           ctx.save();
           ctx.translate(Math.round(rp.x), Math.round(rp.y - 38));
           ctx.rotate(rp.angle);
@@ -3389,16 +3482,17 @@
           ctx.restore();
         }
 
-        // Friend name tag & HP bar above head
+        // Friend name tag & HP bar (or flashing REVIVE alert when downed!)
         ctx.font = 'bold 14px monospace';
         ctx.textAlign = 'center';
+        const tagText = rp.downed ? `${rp.name} [OBOREN - H OŽIVI]` : rp.name;
         ctx.fillStyle = '#07090d';
-        ctx.fillText(rp.name, Math.round(rp.x) + 1, Math.round(rp.y - CHAR_WORLD_H - 11));
-        ctx.fillStyle = '#7ee787';
-        ctx.fillText(rp.name, Math.round(rp.x), Math.round(rp.y - CHAR_WORLD_H - 12));
+        ctx.fillText(tagText, Math.round(rp.x) + 1, Math.round(rp.y - CHAR_WORLD_H - 11));
+        ctx.fillStyle = rp.downed ? (Math.floor(animTime * 6) % 2 === 0 ? '#ff5252' : '#ffd452') : '#7ee787';
+        ctx.fillText(tagText, Math.round(rp.x), Math.round(rp.y - CHAR_WORLD_H - 12));
         ctx.fillStyle = '#0d0f14';
         ctx.fillRect(rp.x - 24, rp.y - CHAR_WORLD_H - 6, 48, 6);
-        ctx.fillStyle = '#5ce67e';
+        ctx.fillStyle = rp.downed ? '#ff3b3b' : '#5ce67e';
         ctx.fillRect(rp.x - 23, rp.y - CHAR_WORLD_H - 5, 46 * Math.max(0, Math.min(1, rp.hp / 100)), 4);
       } else if (item.type === 'wallLog') {
         const px = item.tx * ts;
@@ -3497,7 +3591,8 @@
         // Draw survivor body + visibly equipped Kevlar Vest + Tactical Helmet!
         ctx.save();
         ctx.translate(Math.round(player.x), Math.round(player.y));
-        if (faceLeft) ctx.scale(-1, 1);
+        if (player.downed) ctx.rotate(Math.PI / 2);
+        else if (faceLeft) ctx.scale(-1, 1);
         ctx.drawImage(skinFrames[pFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
         if (player.vest > 0) {
           ctx.drawImage(S.PLAYER_VEST_FRAMES[pFrame], -CHAR_WORLD_W / 2, -CHAR_WORLD_H + 8, CHAR_WORLD_W, CHAR_WORLD_H);
@@ -4185,7 +4280,17 @@
     }
 
     const near = getNearestInteractable();
-    if (near) {
+    const nearTeammate =
+      mp.conn && mp.conn.open && mp.remote && !player.downed &&
+      Math.hypot(mp.remote.x - player.x, mp.remote.y - player.y) <= 130;
+
+    if (nearTeammate && mp.remote.downed) {
+      el.interactPrompt.classList.remove('hidden');
+      el.interactPrompt.textContent = `[H] Oživi prijatelja (${mp.remote.name})`;
+    } else if (nearTeammate && mp.remote.hp < 100) {
+      el.interactPrompt.classList.remove('hidden');
+      el.interactPrompt.textContent = `[H] Izliječi prijatelja (Medkit / Zavoj)`;
+    } else if (near) {
       el.interactPrompt.classList.remove('hidden');
       if (near.kind === 'pond') {
         el.interactPrompt.textContent = '[E] Popij vodu iz jezera (+45 Voda)';
@@ -4267,6 +4372,7 @@
     else if (e.code === 'Digit5') switchWeapon(4);
     else if (e.code === 'KeyR') startReload();
     else if (e.code === 'KeyE') handleInteract();
+    else if (e.code === 'KeyH') handleCoopHealOrRevive();
     else if (e.code === 'KeyF') handleBarricade();
     else if (e.code === 'KeyG') throwGrenade();
     else if (e.code === 'Space') {

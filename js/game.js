@@ -57,6 +57,9 @@
     skinPreviewCanvas: document.getElementById('skinPreviewCanvas'),
     skinCarouselName: document.getElementById('skinCarouselName'),
     skinCarouselIndex: document.getElementById('skinCarouselIndex'),
+    difficultyRow: document.getElementById('difficultyRow'),
+    btnDiffEasy: document.getElementById('btnDiffEasy'),
+    btnDiffHard: document.getElementById('btnDiffHard'),
     mpNameInput: document.getElementById('mpNameInput'),
     btnMpPickSkin: document.getElementById('btnMpPickSkin'),
     btnMpHost: document.getElementById('btnMpHost'),
@@ -424,6 +427,7 @@
           conn.send({
             type: 'init',
             seed: currentWorldSeed,
+            difficulty,
             day,
             isNight,
             phaseTimer,
@@ -449,10 +453,11 @@
       }
 
       if (msg.type === 'init' && !mp.isHost) {
+        if (msg.difficulty === 'hard' || msg.difficulty === 'easy') difficulty = msg.difficulty;
         initGame(msg.seed);
         day = msg.day || 1;
         isNight = Boolean(msg.isNight);
-        phaseTimer = msg.phaseTimer || DAY_DURATION;
+        phaseTimer = msg.phaseTimer || (difficulty === 'hard' ? HARD_NIGHT_DURATION : DAY_DURATION);
         showBanner(`SPOJEN U SOBU (${msg.hostName || 'HOST'})!`, true);
         return;
       }
@@ -484,11 +489,16 @@
 
       if (msg.type === 'worldSync' && !mp.isHost && world) {
         const wasNight = isNight;
+        const prevDay = day;
+        if (msg.difficulty === 'hard' || msg.difficulty === 'easy') difficulty = msg.difficulty;
         day = msg.day || 1;
         isNight = Boolean(msg.isNight);
         phaseTimer = typeof msg.phaseTimer === 'number' ? msg.phaseTimer : phaseTimer;
         zombiesToSpawn = msg.zombiesToSpawn || 0;
-        if (!wasNight && isNight) {
+        if (difficulty === 'hard' && day > prevDay) {
+          window.retroSFX.nightSiren();
+          showBanner(`NOĆ ${day} (HARD) — ZOMBIJI SU SVE JAČI!`, false);
+        } else if (!wasNight && isNight) {
           window.retroSFX.nightSiren();
           showBanner(`NOĆ ${day} — VAL ZARAŽENIH DOLAZI`, false);
         } else if (wasNight && !isNight) {
@@ -753,6 +763,8 @@
 
   let camera = { x: 0, y: 0, shake: 0 };
   const DAY_DURATION = 180; // 3 full minutes of daytime exploration!
+  const HARD_NIGHT_DURATION = 120; // 2-minute endless escalating nights in HARD mode!
+  let difficulty = 'easy'; // 'easy' | 'hard'
   let day = 1;
   let isNight = false;
   let phaseTimer = DAY_DURATION;
@@ -883,10 +895,10 @@
     }
 
     day = 1;
-    isNight = false;
-    phaseTimer = DAY_DURATION;
+    isNight = difficulty === 'hard';
+    phaseTimer = difficulty === 'hard' ? HARD_NIGHT_DURATION : DAY_DURATION;
     zombiesToSpawn = 0;
-    spawnCooldown = 0;
+    spawnCooldown = difficulty === 'hard' ? 1.2 : 0;
     kills = 0;
     paused = false;
     inventoryOpen = false;
@@ -917,7 +929,11 @@
     el.hudTop.classList.remove('hidden');
     el.hudBottom.classList.remove('hidden');
 
-    showBanner('DAN 1 — SJEKIROM [1] SIJECI DRVA I CRAFTAJ OPREMU NA [TAB]', true);
+    if (difficulty === 'hard') {
+      showBanner('NOĆ 1 (HARD) — STALNA NOĆ! SVAKA NOĆ JE SVE TEŽA!', false);
+    } else {
+      showBanner('DAN 1 — SJEKIROM [1] SIJECI DRVA I CRAFTAJ OPREMU NA [TAB]', true);
+    }
     renderHotbar();
     updateHUD();
   }
@@ -1329,20 +1345,22 @@
 
   function spawnZombie(forcedType = null) {
     let type = forcedType;
+    const isHard = difficulty === 'hard';
     if (!type) {
       const roll = Math.random();
-      if (day >= 3 && roll < 0.14) type = 'brute';
-      else if (day >= 2 && roll < 0.3) type = 'spitter';
-      else if (roll < 0.55) type = 'runner';
+      if ((day >= (isHard ? 2 : 3)) && roll < (isHard ? 0.18 : 0.14)) type = 'brute';
+      else if ((day >= (isHard ? 1 : 2)) && roll < (isHard ? 0.34 : 0.30)) type = 'spitter';
+      else if (roll < (isHard ? 0.62 : 0.55)) type = 'runner';
       else type = 'walker';
     }
 
-    const scale = 1 + (day - 1) * 0.14;
+    const scale = 1 + (day - 1) * (isHard ? 0.24 : 0.14);
+    const spdBonus = isHard ? day * 7 : day * 5;
     const stats = {
-      walker:  { hp: Math.round(62 * scale),  speed: 136 + day * 5, damage: 11, radius: 17, w: 72, h: 96 },
-      runner:  { hp: Math.round(42 * scale),  speed: 235 + day * 7, damage: 9,  radius: 16, w: 72, h: 90 },
-      brute:   { hp: Math.round(215 * scale), speed: 102 + day * 4, damage: 24, radius: 24, w: 90, h: 114 },
-      spitter: { hp: Math.round(58 * scale),  speed: 148 + day * 4, damage: 12, radius: 17, w: 72, h: 96 }
+      walker:  { hp: Math.round(62 * scale),  speed: 136 + spdBonus, damage: isHard ? 13 : 11, radius: 17, w: 72, h: 96 },
+      runner:  { hp: Math.round(42 * scale),  speed: 235 + spdBonus + 2, damage: isHard ? 11 : 9,  radius: 16, w: 72, h: 90 },
+      brute:   { hp: Math.round(215 * scale), speed: 102 + spdBonus, damage: isHard ? 28 : 24, radius: 24, w: 90, h: 114 },
+      spitter: { hp: Math.round(58 * scale),  speed: 148 + spdBonus, damage: isHard ? 14 : 12, radius: 17, w: 72, h: 96 }
     }[type];
 
     const pt = findSpawnRingPoint(stats.radius + 4);
@@ -2902,7 +2920,27 @@
     activeChunks = world.getActiveChunks(player.x, player.y, 2);
 
     if (!isMpClient()) {
-      if (!isNight) {
+      if (difficulty === 'hard') {
+        // HARD MODE: Always pitch-black night! 2-minute escalating endless waves!
+        isNight = true;
+        phaseTimer -= dt;
+        spawnCooldown -= dt;
+        const maxActive = Math.min(48, 12 + day * 5);
+        if (spawnCooldown <= 0 && zombies.length < maxActive) {
+          spawnZombie();
+          spawnCooldown = Math.max(0.55, 2.35 - (day - 1) * 0.24);
+        }
+        if (phaseTimer <= 0) {
+          day++;
+          phaseTimer = HARD_NIGHT_DURATION;
+          player.hp = Math.min(player.maxHp, player.hp + 15);
+          player.wood += 2;
+          respawnDailyLoot();
+          window.retroSFX.nightSiren();
+          showBanner(`NOĆ ${day} (HARD) — ZOMBIJI SU SVE JAČI I BRŽI!`, false);
+          saveBest(day, kills);
+        }
+      } else if (!isNight) {
         phaseTimer -= dt;
         if (phaseTimer <= 0) {
           isNight = true;
@@ -3433,6 +3471,7 @@
           mp.worldSyncTimer = 0.065;
           mpSend({
             type: 'worldSync',
+            difficulty,
             day,
             isNight,
             phaseTimer,
@@ -4581,11 +4620,14 @@
     if (el.grenadeCount) el.grenadeCount.textContent = String(player.grenades);
     if (el.invBadge) el.invBadge.textContent = String(getInventoryBadgeCount());
 
-    el.dayBadge.textContent = isNight ? `NOĆ ${day}` : `DAN ${day}`;
+    el.dayBadge.textContent = difficulty === 'hard' ? `NOĆ ${day} (HARD)` : isNight ? `NOĆ ${day}` : `DAN ${day}`;
     el.dayBadge.classList.toggle('night', isNight);
-    el.phaseSub.textContent = isNight
-      ? `Preostalo zaraženih: ${zombies.length + zombiesToSpawn}`
-      : `Vrijeme do noći: ${formatTime(phaseTimer)}`;
+    el.phaseSub.textContent =
+      difficulty === 'hard'
+        ? `Sljedeća noć za: ${formatTime(phaseTimer)} • Zombiji: ${zombies.length}`
+        : isNight
+        ? `Preostalo zaraženih: ${zombies.length + zombiesToSpawn}`
+        : `Vrijeme do noći: ${formatTime(phaseTimer)}`;
 
     const bldg = currentBldg !== null ? currentBldg : world.getBuildingAtPixel(player.x, player.y);
     const secX = Math.floor(Math.floor(player.x / world.TILE_SIZE) / world.CHUNK_SIZE);
@@ -4814,6 +4856,14 @@
       showMenuScreen(skinReturnMode === 'multi' ? 'multi' : 'main');
     });
   }
+  function setDifficulty(mode) {
+    difficulty = mode === 'hard' ? 'hard' : 'easy';
+    if (el.btnDiffEasy) el.btnDiffEasy.classList.toggle('active', difficulty === 'easy');
+    if (el.btnDiffHard) el.btnDiffHard.classList.toggle('active', difficulty === 'hard');
+  }
+  if (el.btnDiffEasy) el.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
+  if (el.btnDiffHard) el.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
+
   el.btnStartGame.addEventListener('click', () => {
     if (skinReturnMode === 'multi') {
       showMenuScreen('multi');

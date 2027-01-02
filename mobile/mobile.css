@@ -253,3 +253,51 @@ body.is-mobile-ui #bigMapCanvas {
   width: 100%;
   height: auto;
 }
+
+/* FORCE LANDSCAPE PROMPT WHEN MOBILE IS HELD IN PORTRAIT */
+.mob-rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: #0b0e14;
+  color: #f4f6fb;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 14px;
+}
+
+.mob-rotate-icon {
+  font-size: 54px;
+  line-height: 1;
+  color: #ffd452;
+  animation: mobRotateHint 1.6s ease-in-out infinite;
+}
+
+@keyframes mobRotateHint {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-90deg); }
+}
+
+.mob-rotate-title {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffd452;
+}
+
+.mob-rotate-sub {
+  font-size: 13px;
+  color: #b4c0da;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+@media (orientation: portrait) {
+  body.is-mobile-ui .mob-rotate-overlay {
+    display: flex;
+  }
+}

@@ -161,12 +161,43 @@ def test_inventory_and_crafting_wooden_wall(game_server, browser_instance):
     wall_btn.click()
     assert "Drveni zid" in page.locator("#craftMsg").inner_text()
 
-    # Close inventory with Tab
-    page.keyboard.press("Tab")
+    # Close inventory with X button
+    assert page.locator("#btnCloseInventory").inner_text().strip() == "✕"
+    page.click("#btnCloseInventory")
     assert page.locator("#inventoryOverlay").is_hidden()
 
     assert errors == [], f"Unexpected runtime errors: {errors}"
     context.close()
+
+
+def test_hard_mode_endless_night_and_mobile_landscape_lock(game_server, browser_instance):
+    # 1. Verify HARD mode starts immediately in Night 1 (HARD) with 2-minute timer
+    ctx_pc = browser_instance.new_context(viewport={"width": 1280, "height": 720})
+    page = ctx_pc.new_page()
+    errors = _attach_error_collector(page)
+
+    page.goto(game_server, wait_until="domcontentloaded")
+    page.click("#btnMenuSingle")
+    page.click("#btnDiffHard")
+    page.click("#btnStartGame")
+
+    assert "NOĆ 1 (HARD)" in page.locator("#dayBadge").inner_text()
+    assert "Sljedeća noć za:" in page.locator("#phaseSub").inner_text()
+    assert errors == [], f"Unexpected runtime errors in HARD mode: {errors}"
+    ctx_pc.close()
+
+    # 2. Verify mobile portrait shows the Force Landscape rotate overlay
+    ctx_port = browser_instance.new_context(
+        viewport={"width": 390, "height": 844},
+        has_touch=True,
+        is_mobile=True,
+    )
+    p2 = ctx_port.new_page()
+    errors2 = _attach_error_collector(p2)
+    p2.goto(game_server, wait_until="domcontentloaded")
+    assert p2.locator("#mobRotateOverlay").is_visible()
+    assert errors2 == [], f"Unexpected runtime errors in portrait mobile: {errors2}"
+    ctx_port.close()
 
 
 def test_mobile_touch_controls_activate_on_touch_device(game_server, browser_instance):

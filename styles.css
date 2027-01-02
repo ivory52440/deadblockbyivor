@@ -1487,6 +1487,79 @@ kbd {
   background: #702323;
 }
 
+.close-x-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffb3b3;
+  background: #3d1818;
+  border-color: #a83c3c;
+}
+
+.close-x-btn:hover {
+  background: #612222;
+  color: #ffffff;
+}
+
+/* EASY / HARD DIFFICULTY SELECTOR */
+.difficulty-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.diff-btn {
+  background: #141926;
+  border: 2px solid #3c4866;
+  box-shadow: 3px 3px 0 #07090d;
+  padding: 8px 10px;
+  font-family: inherit;
+  color: #cfd8ec;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.diff-btn strong {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: #9ae6b4;
+}
+
+.diff-btn span {
+  font-size: 10.5px;
+  color: #93a1be;
+}
+
+.diff-btn:hover {
+  background: #1e2638;
+}
+
+.diff-btn.active {
+  background: #1d3624;
+  border-color: #7ee787;
+  box-shadow: inset 0 0 0 1px #b8f5c0, 3px 3px 0 #07090d;
+}
+
+.diff-btn.diff-hard strong {
+  color: #ff7a7a;
+}
+
+.diff-btn.diff-hard.active {
+  background: #421717;
+  border-color: #ff5252;
+  box-shadow: inset 0 0 0 1px #ff9e9e, 3px 3px 0 #07090d;
+}
+
 .hidden {
   display: none !important;
 }

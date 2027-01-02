@@ -25,6 +25,27 @@
   mobileInput.enabled = true;
   document.body.classList.add('is-mobile-ui');
 
+  // Force Landscape overlay when phone is held vertically + attempt Screen Orientation Lock
+  const rotateOverlay = document.createElement('div');
+  rotateOverlay.className = 'mob-rotate-overlay';
+  rotateOverlay.id = 'mobRotateOverlay';
+  rotateOverlay.innerHTML = `
+    <div class="mob-rotate-icon">📱</div>
+    <div class="mob-rotate-title">OKRENI MOBITEL VODORAVNO</div>
+    <div class="mob-rotate-sub">DEAD BLOCK se na mobitelu igra u Landscape (vodoravnom) načinu.</div>
+  `;
+  document.body.appendChild(rotateOverlay);
+
+  function tryLockLandscape() {
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch {}
+  }
+  window.addEventListener('touchstart', tryLockLandscape, { once: true, passive: true });
+  tryLockLandscape();
+
   const shell = document.querySelector('.game-shell') || document.body;
   const wrap = document.createElement('div');
   wrap.className = 'mobile-controls hidden';
